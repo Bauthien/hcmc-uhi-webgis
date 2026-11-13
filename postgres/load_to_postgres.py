@@ -71,7 +71,7 @@ print('  quận/huyện:', len(dist), '| ô lưới:', len(cells))
 
 # ---- Lịch sử ----
 h = pd.read_csv(f'{a.data}/history.csv.gz', parse_dates=['date'], encoding='utf-8-sig')
-h = h.rename(columns={'date': 'obs_month', 'LST': 'lst', 'NDVI': 'ndvi', 'TVDI': 'tvdi', 'UTFVI': 'utfvi',
+h = h.rename(columns={'date': 'obs_month', 'LST': 'lst', 'NDVI': 'ndvi', 'NDBI': 'ndbi', 'TVDI': 'tvdi', 'UTFVI': 'utfvi',
                       'UTFVI_class': 'utfvi_class', 'NO2': 'no2', 'CO': 'co', 'AOD': 'aod'})
 h['obs_month'] = h.obs_month.dt.date
 h['utfvi_class'] = h.utfvi_class.astype('Int64')

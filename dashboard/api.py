@@ -14,15 +14,16 @@ from django.views.decorators.http import require_GET
 
 # Thứ tự hiển thị; col = tên cột trong bảng observation và district_month
 INDICATORS = {
-    'UTFVI': {'col': 'utfvi', 'name': 'Chỉ số sinh thái nhiệt (UTFVI)', 'unit': '', 'landsat': True, 'decimals': 4},
-    'LST': {'col': 'lst', 'name': 'Nhiệt độ bề mặt (LST)', 'unit': '°C', 'landsat': True, 'decimals': 1},
-    'NDVI': {'col': 'ndvi', 'name': 'Chỉ số thực vật (NDVI)', 'unit': '', 'landsat': True, 'decimals': 3},
-    'TVDI': {'col': 'tvdi', 'name': 'Chỉ số hạn khô (TVDI)', 'unit': '', 'landsat': True, 'decimals': 3},
-    'NO2': {'col': 'no2', 'name': 'NO₂ tầng đối lưu', 'unit': 'µmol/m²', 'landsat': False, 'decimals': 1},
-    'CO': {'col': 'co', 'name': 'CO', 'unit': 'mmol/m²', 'landsat': False, 'decimals': 1},
-    'AOD': {'col': 'aod', 'name': 'Độ dày quang học sol khí (AOD)', 'unit': '', 'landsat': False, 'decimals': 3},
-    'T2M': {'col': 't2m', 'name': 'Nhiệt độ không khí (T2M)', 'unit': '°C', 'landsat': False, 'decimals': 1},
-    'PRECIP': {'col': 'precip', 'name': 'Lượng mưa (PRECIP)', 'unit': 'mm/tháng', 'landsat': False, 'decimals': 0},
+    'UTFVI': {'col': 'utfvi', 'name': 'Chỉ số sinh thái nhiệt (UTFVI)', 'unit': '', 'landsat': True, 'decimals': 4, 'forecast': True},
+    'LST': {'col': 'lst', 'name': 'Nhiệt độ bề mặt (LST)', 'unit': '°C', 'landsat': True, 'decimals': 1, 'forecast': True},
+    'NDVI': {'col': 'ndvi', 'name': 'Chỉ số thực vật (NDVI)', 'unit': '', 'landsat': True, 'decimals': 3, 'forecast': True},
+    'NDBI': {'col': 'ndbi', 'name': 'Chỉ số xây dựng (NDBI)', 'unit': '', 'landsat': True, 'decimals': 3, 'forecast': True},
+    'TVDI': {'col': 'tvdi', 'name': 'Chỉ số hạn khô (TVDI)', 'unit': '', 'landsat': True, 'decimals': 3, 'forecast': True},
+    'NO2': {'col': 'no2', 'name': 'NO₂ tầng đối lưu', 'unit': 'µmol/m²', 'landsat': False, 'decimals': 1, 'forecast': True},
+    'CO': {'col': 'co', 'name': 'CO', 'unit': 'mmol/m²', 'landsat': False, 'decimals': 1, 'forecast': True},
+    'AOD': {'col': 'aod', 'name': 'Độ dày quang học sol khí (AOD)', 'unit': '', 'landsat': False, 'decimals': 3, 'forecast': True},
+    'T2M': {'col': 't2m', 'name': 'Nhiệt độ không khí (T2M)', 'unit': '°C', 'landsat': False, 'decimals': 1, 'forecast': True},
+    'PRECIP': {'col': 'precip', 'name': 'Lượng mưa (PRECIP)', 'unit': 'mm/tháng', 'landsat': False, 'decimals': 0, 'forecast': True},
 }
 FORECAST_VIEWS = ('forecast', 'climatology', 'diff')
 STRONG_UTFVI_CLASS = 4          # từ mức "Mạnh" trở lên
@@ -188,7 +189,7 @@ def meta(request):
     m = app_meta()
     return JsonResponse({
         'indicators': [{'id': k, 'name': v['name'], 'unit': v['unit'], 'landsat': v['landsat'],
-                        'decimals': v['decimals']} for k, v in INDICATORS.items()],
+                        'decimals': v['decimals'], 'forecast': v.get('forecast', True)} for k, v in INDICATORS.items()],
         'history_months': [ym(d) for d in history_months()],
         'forecast_months': [{'month': ym(d), 'horizon': h} for d, h in forecast_months().items()],
         'districts': [{'id': d['district_id'], 'name': d['name_vi'], 'n_cells': d['n_cells']} for d in districts()],

@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrfmiddlewaretoken" content="{{ csrf_token }}">
   <title>Môi trường TP.HCM 2020-2026</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="{% static 'dashboard/vendor/leaflet.css' %}">
-  <link rel="stylesheet" href="{% static 'dashboard/app.css' %}">
+  <link rel="stylesheet" href="{% static 'dashboard/app.css' %}?v=3">
 </head>
 <body>
 <div class="app">
@@ -150,6 +151,7 @@
 
 <script src="{% static 'dashboard/vendor/leaflet.js' %}"></script>
 <script src="{% static 'dashboard/vendor/chart.umd.min.js' %}"></script>
-<script src="{% static 'dashboard/app.js' %}"></script>
+<script src="{% static 'dashboard/app.js' %}?v=4"></script>
+<script src="{% static 'dashboard/ai-assistant.js' %}?v=4"></script>
 </body>
 </html>

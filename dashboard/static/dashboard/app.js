@@ -12,10 +12,10 @@
     Blues: ['#f7fbff', '#deebf7', '#c6dbef', '#9ecae1', '#6baed6', '#4292c6', '#2171b5', '#08519c', '#08306b'],
     diff: ['#053061', '#2166ac', '#4393c3', '#92c5de', '#d1e5f0', '#f7f7f7', '#fddbc7', '#f4a582', '#d6604d', '#b2182b', '#67001f'],
   };
-  const IND_PALETTE = { UTFVI: 'YlOrRd', LST: 'YlOrRd', NDVI: 'YlGn', TVDI: 'YlOrBr', NO2: 'PuRd', CO: 'PuRd', AOD: 'BuPu', T2M: 'YlOrRd', PRECIP: 'Blues' };
+  const IND_PALETTE = { UTFVI: 'YlOrRd', LST: 'YlOrRd', NDVI: 'YlGn', NDBI: 'YlOrBr', TVDI: 'YlOrBr', NO2: 'PuRd', CO: 'PuRd', AOD: 'BuPu', T2M: 'YlOrRd', PRECIP: 'Blues' };
   const CLASS_COLORS = ['#1a9850', '#a6d96a', '#fee08b', '#fdae61', '#f46d43', '#a50026'];
   const LEVEL_SEMANTICS = {
-    LST: ['Mát mẻ', 'Nóng gắt'], NDVI: ['Thảm xanh thưa', 'Xanh tươi dồi dào'], TVDI: ['Ẩm', 'Khô hạn'],
+    LST: ['Mát mẻ', 'Nóng gắt'], NDVI: ['Thảm xanh thưa', 'Xanh tươi dồi dào'], NDBI: ['Thảm xanh / Ít xây dựng', 'Bê tông hóa / Đô thị dày'], TVDI: ['Ẩm', 'Khô hạn'],
     NO2: ['Thấp', 'Cao'], CO: ['Thấp', 'Cao'], AOD: ['Quang đãng', 'Mù sol khí dày'], UTFVI: ['Sinh thái tốt', 'Đảo nhiệt gay gắt'],
     T2M: ['Mát', 'Nóng'], PRECIP: ['Ít mưa', 'Mưa nhiều'],
   };
@@ -124,6 +124,12 @@
       if (v >= 0.3) return ['status-mid', `Thảm xanh trung bình (${x})`, `Độ phủ thực vật trung bình (NDVI ${x}), xen kẽ mảng xanh và công trình.`];
       return ['status-high', `Thảm xanh thấp (${x})`, `Độ phủ thực vật thấp (NDVI ${x}); giá trị gần 0 hoặc âm thường là mặt nước hoặc bề mặt xây dựng.`];
     }
+    if (ind === 'NDBI') {
+      if (v >= 0.15) return ['status-high', `Bê tông hóa rất cao (${x})`, `Mật độ bề mặt nhân tạo và bê tông hóa dày đặc (NDBI ${x}); tương quan thuận mạnh r = 0,95 với nhiệt độ bề mặt LST.`];
+      if (v >= 0.0) return ['status-mid', `Đô thị hóa trung bình (${x})`, `Khu vực đô thị hóa có xen kẽ cây xanh (NDBI ${x}).`];
+      if (v >= -0.2) return ['status-low', `Mật độ xây dựng thấp (${x})`, `Khu vực nông thôn / vùng ven có nhiều mảng xanh và thảm thực vật (NDBI ${x}).`];
+      return ['status-low', `Thảm xanh / Mặt nước (${x})`, `Khu vực rừng ngập mặn, sông ngòi hoặc thảm thực vật dày đặc (NDBI ${x}).`];
+    }
     const hit = T[ind].find((t) => v <= t[0]);
     return [hit[1], `${hit[2]} (${x}${ind === 'LST' ? ' °C' : ''})`, DESC[ind]];
   }
@@ -145,6 +151,15 @@
   }
 
   // ---------------- khởi tạo ----------------
+  function updateIndicatorSelect() {
+    const isFc = S.mode === 'forecast';
+    $('sel-indicator').innerHTML = META.indicators.map((i) => {
+      const disabled = isFc && i.forecast === false;
+      const label = esc(i.name) + (disabled ? ' (Chỉ xem lịch sử)' : '');
+      return `<option value="${i.id}"${i.id === S.ind ? ' selected' : ''}${disabled ? ' disabled' : ''}>${label}</option>`;
+    }).join('');
+  }
+
   async function init() {
     Chart.defaults.color = C.text;
     Chart.defaults.borderColor = C.grid;
@@ -161,7 +176,7 @@
       document.querySelector('input[name=mode][value=forecast]').checked = true;
     }
     if (DIST[qp.get('district')]) S.district = Number(qp.get('district'));
-    $('sel-indicator').innerHTML = META.indicators.map((i) => `<option value="${i.id}"${i.id === S.ind ? ' selected' : ''}>${esc(i.name)}</option>`).join('');
+    updateIndicatorSelect();
     $('sel-district').innerHTML += META.districts.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('');
     if (S.district !== null) $('sel-district').value = String(S.district);
     S.month = META.history_months[META.history_months.length - 1];
@@ -187,7 +202,7 @@
   }
   function setupMonths() {
     const months = monthList();
-    if (!months.includes(S.month)) S.month = S.mode === 'history' ? months[months.length - 1] : months[Math.min(1, months.length - 1)];
+    if (!months.includes(S.month)) S.month = S.mode === 'history' ? months[months.length - 1] : months[0];
     const r = $('rng-month');
     r.max = months.length - 1;
     r.value = months.indexOf(S.month);
@@ -201,13 +216,37 @@
       showTab(b.dataset.tab);
       refresh();
     }));
-    document.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener('change', () => { S.mode = r.value; setupMonths(); refresh(); }));
+    document.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener('change', () => {
+      S.mode = r.value;
+      updateIndicatorSelect();
+      setupMonths();
+      refresh();
+    }));
     document.querySelectorAll('input[name=view]').forEach((r) => r.addEventListener('change', () => { S.view = r.value; refresh(); }));
     document.querySelectorAll('input[name=scale]').forEach((r) => r.addEventListener('change', () => { S.scale = r.value; refresh(); }));
     $('sel-indicator').addEventListener('change', (e) => { S.ind = e.target.value; refresh(); });
     $('sel-district').addEventListener('change', (e) => selectDistrict(e.target.value === 'all' ? null : Number(e.target.value)));
-    $('rng-month').addEventListener('input', (e) => { S.month = monthList()[Number(e.target.value)]; $('month-value').textContent = S.month; });
-    $('rng-month').addEventListener('change', () => refresh());
+    let timerMonth = null;
+    $('rng-month').addEventListener('input', (e) => {
+      const months = monthList();
+      const idx = Number(e.target.value);
+      if (idx >= 0 && idx < months.length) {
+        S.month = months[idx];
+        $('month-value').textContent = S.month;
+        clearTimeout(timerMonth);
+        timerMonth = setTimeout(() => refresh(), 70);
+      }
+    });
+    $('rng-month').addEventListener('change', (e) => {
+      clearTimeout(timerMonth);
+      const months = monthList();
+      const idx = Number(e.target.value);
+      if (idx >= 0 && idx < months.length) {
+        S.month = months[idx];
+        $('month-value').textContent = S.month;
+      }
+      refresh();
+    });
     $('chk-observed').addEventListener('change', (e) => { S.observedOnly = e.target.checked; refresh(); });
     $('btn-csv').addEventListener('click', exportCsv);
     $('menu-btn').addEventListener('click', () => $('sidebar').classList.toggle('open'));
@@ -444,17 +483,19 @@
     if (isDiff()) return ['Tỉ lệ ô cao hơn khí hậu', share((v) => v > 0), 'Tỉ lệ ô có chênh lệch dự báo − khí hậu dương.'];
     if (classes) return ['Tỉ lệ ô cảnh báo nhiệt', classes.length ? classes.filter((k) => k >= 4).length / classes.length * 100 : 0, 'Tỉ lệ ô ở mức UTFVI Mạnh, Rất mạnh hoặc Cực mạnh (mức 4–6).'];
     const cityMean = mean(Object.values(V.values));
-    return {
+    const metrics = {
       T2M: ['Tỉ lệ ô nóng hơn TB thành phố', share((v) => v > cityMean), 'Tỉ lệ ô có nhiệt độ không khí cao hơn trung bình toàn thành phố cùng tháng.'],
       PRECIP: ['Tỉ lệ ô mưa nhiều hơn TB thành phố', share((v) => v > cityMean), 'Tỉ lệ ô có lượng mưa cao hơn trung bình toàn thành phố cùng tháng.'],
       LST: ['Tỉ lệ ô nhiệt rất cao (>38°C)', share((v) => v > 38), 'Tỉ lệ ô có nhiệt độ bề mặt trên 38 °C.'],
       NDVI: ['Tỉ lệ ô thảm xanh thấp (<0.30)', share((v) => v < 0.3), 'Tỉ lệ ô có NDVI dưới 0,30.'],
+      NDBI: ['Tỉ lệ ô bê tông hóa cao (>0)', share((v) => v > 0), 'Tỉ lệ ô có chỉ số xây dựng NDBI dương (mật độ công trình và bê tông hóa cao).'],
       TVDI: ['Tỉ lệ ô hạn vừa – nặng', share((v) => v >= 0.6), 'Tỉ lệ ô có TVDI từ 0,60 trở lên.'],
       NO2: ['Tỉ lệ ô NO₂ cao (>75)', share((v) => v > 75), 'Tỉ lệ ô có cột NO₂ trên 75 µmol/m².'],
       CO: ['Tỉ lệ ô CO cao (>38)', share((v) => v > 38), 'Tỉ lệ ô có cột CO trên 38 mmol/m².'],
       AOD: ['Tỉ lệ ô sol khí cao (>0.30)', share((v) => v > 0.3), 'Tỉ lệ ô có AOD trên 0,30.'],
       UTFVI: ['Tỉ lệ ô UTFVI dương', share((v) => v > 0), 'Tỉ lệ ô nóng hơn trung bình toàn thành phố.'],
-    }[S.ind];
+    };
+    return metrics[S.ind] || ['Tỉ lệ ô trên TB thành phố', share((v) => v > cityMean), 'Tỉ lệ ô có giá trị cao hơn trung bình toàn thành phố.'];
   }
 
   function metricCard(label, value, delta, deltaCls, help) {
@@ -634,6 +675,7 @@
   async function refreshForecast() {
     const f = await getJSON(`/api/forecast/?indicator=${S.ind}&district=${districtParam()}`);
     const d = prec(S.ind), u = unitSfx(), ind = IND[S.ind];
+
     $('fc-title').textContent = `Dự báo ${ind.name}`;
     $('fc-sub').textContent = `Lịch sử gần đây, dự báo và khí hậu tham chiếu · ${districtName()}`;
     const fm = f.forecast.map((r) => r.month), labels = f.history.months.concat(fm);
@@ -671,7 +713,7 @@
 
     const cur = f.forecast.find((r) => r.month === S.month) || f.forecast[0];
     const diff = cur.forecast - cur.climatology;
-    const near = { UTFVI: 0.001, NDVI: 0.001, TVDI: 0.001, AOD: 0.001, T2M: 0.1, PRECIP: 2 }[S.ind] ?? 0.2;
+    const near = { UTFVI: 0.001, NDVI: 0.001, NDBI: 0.005, TVDI: 0.001, AOD: 0.001, T2M: 0.1, PRECIP: 2 }[S.ind] ?? 0.2;
     const note = Math.abs(diff) < near
       ? `Dự báo ${S.ind} tháng ${cur.month} tại ${districtName()} xấp xỉ mức khí hậu (${fmt(cur.forecast, d)}${u} so với ${fmt(cur.climatology, d)}${u}).`
       : `Dự báo ${S.ind} tháng ${cur.month} tại ${districtName()} đạt ${fmt(cur.forecast, d)}${u}, ${diff > 0 ? 'cao hơn' : 'thấp hơn'} mức khí hậu ${fmt(Math.abs(diff), d)}${u}.`;
@@ -683,6 +725,7 @@
       TVDI: 'TVDI: mô hình chỉ nhỉnh hơn khí hậu ở dự báo 1 tháng.',
       UTFVI: 'UTFVI: cải thiện so với khí hậu chủ yếu ở dự báo 1 tháng và ở khác biệt giữa các ô.',
       NDVI: 'NDVI là chỉ số mô hình tốt hơn khí hậu rõ nhất; R² cao một phần vì khí hậu đã giải thích phần lớn biến động.',
+      NDBI: 'NDBI: mô hình dự báo bám sát đường cơ sở khí hậu và ảnh quan sát Landsat thực tế tháng 9/2026; phản ánh tính chất ổn định cao của bề mặt bê tông hóa đô thị.',
       T2M: 'T2M: mô hình ngang khí hậu ở dự báo 1 tháng và kém hơn rõ ở 2–4 tháng; dừng sớm thường chỉ giữ 1–3 cây, tức mô hình gần như trở về khí hậu.',
       PRECIP: 'Lượng mưa: mô hình không tốt hơn khí hậu ở giai đoạn nào (2026 kém hơn 21,8%); lượng mưa tháng gần như không dự báo được từ dữ liệu quá khứ.',
     }[S.ind];
@@ -704,6 +747,7 @@
   async function refreshValidation() {
     const v = await getJSON(`/api/validation/?indicator=${S.ind}&district=${districtParam()}`);
     const d = prec(S.ind), ind = IND[S.ind], m = v.metrics;
+
     $('val-title').textContent = `Kiểm định 2026 · ${ind.name}`;
     $('val-sub').textContent = `Tháng 1–8/2026 · So sánh thực tế quan trắc, mô hình và khí hậu · ${districtName()}`;
     lineChart('chart-validation', v.months, [

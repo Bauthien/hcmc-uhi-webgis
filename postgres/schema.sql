@@ -29,6 +29,7 @@ CREATE TABLE observation (
     obs_month    date NOT NULL,
     lst          real,
     ndvi         real,
+    ndbi         real,
     tvdi         real,
     utfvi        real,
     utfvi_class  smallint,

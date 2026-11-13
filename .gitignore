@@ -4,3 +4,11 @@ __pycache__/
 .env
 *.log
 staticfiles/
+# Tài liệu cá nhân, không đưa lên repo công khai
+/BAN_GIAO*.md
+/*.docx
+/*.pdf
+/*.zip
+data/
+outputs/
+

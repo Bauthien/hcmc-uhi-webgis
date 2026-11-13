@@ -7,3 +7,6 @@ streamlit
 folium
 streamlit-folium
 numpy
+# AI Assistant – chọn một trong hai provider (hoặc cả hai)
+google-genai>=1.0.0          # Gemini API (mặc định, AI_PROVIDER=gemini)
+openai>=1.0.0                 # OpenAI API (tùy chọn, AI_PROVIDER=openai)

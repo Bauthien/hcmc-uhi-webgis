@@ -6,7 +6,8 @@
     "UTFVI": "không có đơn vị",
     "NO2": "µmol/m² (cột tầng đối lưu, Sentinel-5P)",
     "CO": "mmol/m² (Sentinel-5P)",
-    "AOD": "không có đơn vị (MODIS MAIAC, 0.55 µm)"
+    "AOD": "không có đơn vị (MODIS MAIAC, 0.55 µm)",
+    "NDBI": ""
   },
   "utfvi_thresholds": [
     0,

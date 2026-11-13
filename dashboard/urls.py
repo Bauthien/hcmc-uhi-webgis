@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import api, views
+from . import ai_assistant, api, views
 
 urlpatterns = [
     path('', views.index, name='index'),
@@ -14,4 +14,5 @@ urlpatterns = [
     path('api/validation/', api.validation),
     path('api/ranking/', api.ranking),
     path('api/locate/', api.locate),
+    path('api/ai-assistant/', ai_assistant.ai_assistant),
 ]

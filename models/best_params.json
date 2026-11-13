@@ -1,0 +1,11 @@
+{
+  "NDVI": {
+    "max_depth": 6,
+    "min_child_weight": 30,
+    "reg_lambda": 10
+  },
+  "UTFVI": {
+    "max_depth": 3,
+    "min_child_weight": 50
+  }
+}
