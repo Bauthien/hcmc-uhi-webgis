@@ -19,8 +19,8 @@
     NO2: ['Thấp', 'Cao'], CO: ['Thấp', 'Cao'], AOD: ['Quang đãng', 'Mù sol khí dày'], UTFVI: ['Sinh thái tốt', 'Đảo nhiệt gay gắt'],
     T2M: ['Mát', 'Nóng'], PRECIP: ['Ít mưa', 'Mưa nhiều'],
   };
-  const C = { cyan: '#16c8f4', hist: '#7c9bb8', clim: '#ffb648', actual: '#ff7393', city: '#7c9bb8', grid: '#1b3047', text: '#91a4ba' };
-  const YEAR_COLORS = ['#7c9bb8', '#a78bfa', '#42d9a4', '#ffb648', '#ff7393', '#4dabf7', '#16c8f4'];
+  const C = { cyan: '#0284c7', hist: '#64748b', clim: '#d97706', actual: '#e11d48', city: '#475569', grid: '#e2e8f0', text: '#64748b' };
+  const YEAR_COLORS = ['#64748b', '#8b5cf6', '#10b981', '#f59e0b', '#f43f5e', '#0284c7', '#06b6d4'];
   const ALL = 'Toàn thành phố';
 
   const S = { ind: 'LST', district: null, mode: 'history', month: null, view: 'forecast', observedOnly: false, scale: 'auto', tab: 'map' };
@@ -346,13 +346,13 @@
   // ---------------- bản đồ ----------------
   function initMap() {
     map = L.map('map', { preferCanvas: true, zoomSnap: 0.25 }).setView([10.78, 106.7], 10);
-    // Nền OSM được đảo màu thành tối bằng CSS (lớp osm-dark); CARTO tối là nền dự phòng, không cần đảo màu
+    // Nền bản đồ giao diện sáng: CARTO Positron (sáng sạch, tối ưu cho WebGIS) và OpenStreetMap tiêu chuẩn
+    const carto = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      maxZoom: 19, subdomains: 'abcd', attribution: '&copy; OpenStreetMap contributors &copy; CARTO' }).addTo(map);
     const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 18, className: 'osm-dark', referrerPolicy: 'strict-origin-when-cross-origin',
-      attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
-    const carto = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      maxZoom: 19, subdomains: 'abcd', attribution: '&copy; OpenStreetMap contributors &copy; CARTO' });
-    map._bases = { 'OpenStreetMap (tối)': osm, 'CARTO tối (dự phòng)': carto };
+      maxZoom: 18, referrerPolicy: 'strict-origin-when-cross-origin',
+      attribution: '&copy; OpenStreetMap contributors' });
+    map._bases = { 'CARTO sáng (khuyến nghị)': carto, 'OpenStreetMap (sáng)': osm };
     L.control.scale({ position: 'bottomleft' }).addTo(map);
     const locate = L.control({ position: 'topleft' });
     locate.onAdd = () => {
@@ -628,8 +628,8 @@
           y: { grid: { color: C.grid }, title: { display: true, text: IND[S.ind].name + (IND[S.ind].unit ? ` (${IND[S.ind].unit})` : '') } },
         },
         plugins: {
-          legend: { labels: { usePointStyle: true, boxWidth: 8, filter: (it) => !it.text.startsWith('_') } },
-          tooltip: { backgroundColor: '#0b1929', borderColor: '#31516d', borderWidth: 1,
+          legend: { labels: { color: '#334155', usePointStyle: true, boxWidth: 8, filter: (it) => !it.text.startsWith('_') } },
+          tooltip: { backgroundColor: '#ffffff', borderColor: '#cbd5e1', borderWidth: 1, titleColor: '#0f172a', bodyColor: '#334155',
             callbacks: { label: (it) => (it.dataset.label.startsWith('_') || it.parsed.y === null ? null : `${it.dataset.label}: ${fmt(it.parsed.y, d + 1)}${unitSfx()}`) } },
           markers: { bad: o.bad || [], selected: o.selected },
         },
