@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="{% static 'dashboard/vendor/leaflet.css' %}">
-  <link rel="stylesheet" href="{% static 'dashboard/app.css' %}?v=6">
+  <link rel="stylesheet" href="{% static 'dashboard/app.css' %}?v=7">
 </head>
 <body>
 <div class="app">
@@ -72,7 +72,7 @@
       <button class="tab" data-tab="history" role="tab">Biểu đồ lịch sử</button>
       <button class="tab" data-tab="forecast" role="tab">Dự báo</button>
       <button class="tab" data-tab="validation" role="tab">Kiểm định 2026</button>
-      <button class="tab" data-tab="about" role="tab">Giới thiệu và hạn chế</button>
+      <button class="tab" data-tab="about" role="tab">Giới thiệu</button>
     </nav>
 
     <!-- ===== Bản đồ ===== -->
@@ -143,15 +143,13 @@
       </div>
       <div class="section-title"><div><h2>Phân cấp UTFVI</h2><p>Các ngưỡng diễn giải chỉ số sinh thái nhiệt</p></div></div>
       <div id="utfvi-table"></div>
-      <div class="section-title"><div><h2>Hạn chế &amp; lưu ý</h2><p>Đọc kỹ trước khi so sánh hoặc diễn giải kết quả</p></div></div>
-      <div class="note-list" id="about-notes"></div>
     </section>
   </main>
 </div>
 
 <script src="{% static 'dashboard/vendor/leaflet.js' %}"></script>
 <script src="{% static 'dashboard/vendor/chart.umd.min.js' %}"></script>
-<script src="{% static 'dashboard/app.js' %}?v=6"></script>
-<script src="{% static 'dashboard/ai-assistant.js' %}?v=6"></script>
+<script src="{% static 'dashboard/app.js' %}?v=7"></script>
+<script src="{% static 'dashboard/ai-assistant.js' %}?v=7"></script>
 </body>
 </html>

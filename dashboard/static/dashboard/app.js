@@ -797,15 +797,6 @@
       { label: 'Mức', html: (r) => `<span class="swatch" style="background:${CLASS_COLORS[r.i]}"></span>${esc(r.n)}` },
       { label: 'Khoảng UTFVI', get: (r) => r.r },
     ], n.map((x, i) => ({ i, n: x, r: ranges[i] })));
-    const notes = (META.meta.notes || []).concat([
-      `Các tháng không có ảnh Landsat đáng tin cậy (giá trị nội suy): ${META.meta.months_without_landsat.join(', ')}.`,
-      'Ranh giới quận/huyện trên bản đồ được suy ra từ các ô lưới (răng cưa), không phải ranh giới hành chính chính xác; dùng ranh giới trước sáp nhập 2025.',
-      'Mô hình chỉ tốt hơn rõ so với khí hậu ở NDVI và UTFVI (dự báo 1 tháng). LST và NO₂ ngang hoặc kém khí hậu; CO không ổn định.',
-      'Các nhãn trạng thái (ví dụ "Nhiệt độ khá cao", "NO₂ cao") dùng ngưỡng tự đặt để đọc nhanh, không phải tiêu chuẩn môi trường chính thức.',
-      'NO₂, CO là lượng trong cột khí quyển đo từ vệ tinh, không phải nồng độ không khí mặt đất. Tương quan giữa các chỉ số không phải quan hệ nhân quả.',
-      'Nhiệt độ không khí (T2M) và lượng mưa lấy từ ERA5-Land (tái phân tích, ô gốc khoảng 9 km): mỗi tháng chỉ khoảng 140–165 giá trị khác nhau trên 1.981 ô, nên không thể hiện được khác biệt giữa các quận. Mô hình không dự báo hai biến này tốt hơn khí hậu.',
-    ]);
-    $('about-notes').innerHTML = notes.map((x) => `<div class="note-item">${esc(x)}</div>`).join('');
     try {
       const h = await getJSON('/api/health/');
       $('about-health').textContent = `PostgreSQL ${h.postgresql} · PostGIS ${h.postgis}; ${fmt(h.rows.observation, 0)} dòng quan trắc, ${fmt(h.rows.forecast, 0)} dòng dự báo; API Django, giao diện Leaflet + Chart.js.`;
