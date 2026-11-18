@@ -346,13 +346,21 @@
   // ---------------- bản đồ ----------------
   function initMap() {
     map = L.map('map', { preferCanvas: true, zoomSnap: 0.25 }).setView([10.78, 106.7], 10);
-    // Nền bản đồ giao diện sáng: CARTO Positron (sáng sạch, tối ưu cho WebGIS) và OpenStreetMap tiêu chuẩn
-    const carto = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-      maxZoom: 19, subdomains: 'abcd', attribution: '&copy; OpenStreetMap contributors &copy; CARTO' }).addTo(map);
+    // Nền OpenStreetMap tiêu chuẩn (hoàn toàn miễn phí, không yêu cầu API key, hiển thị địa danh tiếng Việt rõ ràng)
     const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 18, referrerPolicy: 'strict-origin-when-cross-origin',
-      attribution: '&copy; OpenStreetMap contributors' });
-    map._bases = { 'CARTO sáng (khuyến nghị)': carto, 'OpenStreetMap (sáng)': osm };
+      maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin',
+      attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+    // Nền xám tối giản (Esri Gray Canvas - miễn phí, không cần API key, tối ưu cho hiển thị ô lưới nhiệt)
+    const esriGray = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 16, attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ' });
+    // Nền địa hình (Esri World Topo Map - miễn phí, không cần API key)
+    const esriTopo = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19, attribution: 'Tiles &copy; Esri' });
+    map._bases = {
+      'OpenStreetMap (Chuẩn)': osm,
+      'Bản đồ xám (Esri Canvas)': esriGray,
+      'Bản đồ địa hình (Esri Topo)': esriTopo,
+    };
     L.control.scale({ position: 'bottomleft' }).addTo(map);
     const locate = L.control({ position: 'topleft' });
     locate.onAdd = () => {
