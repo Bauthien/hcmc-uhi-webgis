@@ -1,3 +1,9 @@
+# ==========================================================================================
+# FILE: dashboard/models.py   -   MÔ TẢ CÁC BẢNG DỮ LIỆU (do postgres/schema.sql tạo, Django CHỈ ĐỌC)
+#   District=quận/huyện, GridCell=ô lưới 1 km, Observation=số đo theo ô-tháng, Forecast=dự báo,
+#   Validation2026=kiểm định, Reliability=độ tin cậy, AppMeta=thông tin chung.
+# Lưu ý: API (api.py) truy vấn bằng SQL thuần, không dùng các lớp này; chúng chủ yếu để /admin/ xem nhanh.
+# ==========================================================================================
 # models.py - ánh xạ các bảng do postgres/schema.sql tạo ra.
 # managed = False: Django chỉ đọc, không tạo hay xóa các bảng này (load_to_postgres.py quản lý).
 # Cột hình học (geom) không khai báo ở đây; PostGIS xử lý và API lấy GeoJSON bằng SQL (ST_AsGeoJSON).
@@ -36,6 +42,7 @@ class GridCell(models.Model):
         return self.cell_id
 
 
+# [SUA-CHI-SO] Mỗi cột = 1 chỉ số (lst, ndvi, ...). Thêm chỉ số mới phải thêm cột trong postgres/schema.sql
 class Observation(models.Model):
     pk = models.CompositePrimaryKey('cell', 'obs_month')
     cell = models.ForeignKey(GridCell, models.DO_NOTHING, db_column='cell_id')

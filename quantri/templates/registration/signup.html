@@ -1,0 +1,40 @@
+{% extends 'quantri/base.html' %}
+{# FILE: quantri/templates/registration/signup.html #}
+{# Trang ĐĂNG KÝ /dang-ky/ (view: quantri/accounts.py signup) #}
+{% load static %}
+{% block head %}<link rel="stylesheet" href="{% static 'dashboard/vendor/leaflet.css' %}">{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block before %}{% include 'registration/_bg_map.html' %}{% endblock %}
+{% block title %}Đăng ký{% endblock %}
+{% block content %}
+<form class="card login-box auth-card" method="post">{% csrf_token %}
+  <img class="auth-logo" src="{% if brand.custom_logo %}{{ brand.logo_url }}{% else %}{% static 'branding/logo-full.png' %}{% endif %}" alt="Logo WebGIS môi trường">
+  <div class="auth-badge">WebGIS · TP.HCM</div>
+  <h1>Tạo tài khoản</h1>
+  <p class="sub">Xem bản đồ không cần tài khoản. Đăng ký (miễn phí) để <strong>xuất báo cáo CSV</strong>.
+    Tài khoản mới có vai trò <strong>Người xem</strong>.</p>
+  <label class="f" for="u">Tên đăng nhập *</label>
+  <input type="text" id="u" name="username" value="{{ form.username|default:'' }}" required autofocus autocomplete="username"
+         {% if errors.username %}class="is-invalid"{% endif %}>
+  {% for e in errors.username %}<p class="field-error">{{ e }}</p>{% endfor %}
+  <label class="f" for="n">Họ tên</label>
+  <input type="text" id="n" name="full_name" value="{{ form.full_name|default:'' }}" autocomplete="name">
+  <label class="f" for="e">Email</label>
+  <input type="text" id="e" name="email" value="{{ form.email|default:'' }}" autocomplete="email" {% if errors.email %}class="is-invalid"{% endif %}>
+  {% for e in errors.email %}<p class="field-error">{{ e }}</p>{% endfor %}
+  <label class="f" for="p1">Mật khẩu *</label>
+  <input type="password" id="p1" name="password1" required autocomplete="new-password" {% if errors.password1 %}class="is-invalid"{% endif %}>
+  {% if errors.password1 %}{% for e in errors.password1 %}<p class="field-error">{{ e }}</p>{% endfor %}
+  {% else %}<p class="help">Ít nhất 8 ký tự, không quá phổ biến, không toàn số.</p>{% endif %}
+  <label class="f" for="p2">Nhập lại mật khẩu *</label>
+  <input type="password" id="p2" name="password2" required autocomplete="new-password" {% if errors.password2 %}class="is-invalid"{% endif %}>
+  {% for e in errors.password2 %}<p class="field-error">{{ e }}</p>{% endfor %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <button class="auth-submit"><span class="ic">✦</span> Đăng ký &amp; đăng nhập</button>
+  <div class="auth-divider"><span>hoặc</span></div>
+  <div class="auth-actions">
+    <a class="auth-alt" href="{% url 'login' %}{% if next %}?next={{ next|urlencode }}{% endif %}"><span class="ic">➜</span><span><b>Đăng nhập</b><small>Đã có tài khoản</small></span></a>
+    <a class="auth-alt" href="{% url 'index' %}"><span class="ic">🗺</span><span><b>Về WebGIS</b><small>Xem bản đồ ngay</small></span></a>
+  </div>
+</form>
+{% endblock %}

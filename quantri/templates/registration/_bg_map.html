@@ -1,0 +1,25 @@
+{% load static %}
+{# Nền bản đồ TP.HCM mờ, trôi chậm phía sau thẻ đăng nhập/đăng ký. Chỉ trang trí: không tương tác, lỗi tải thì vẫn có nền màu. #}
+<div class="bg-map" id="bg-map" aria-hidden="true"></div>
+<div class="bg-veil" aria-hidden="true"></div>
+<div class="map-credit">Nền: Esri World Topo · ranh giới 22 quận/huyện TP.HCM</div>
+<script src="{% static 'dashboard/vendor/leaflet.js' %}"></script>
+<script>
+(function () {
+  try {
+    const map = L.map('bg-map', { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false,
+      doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false }).setView([10.78, 106.66], 11);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16 }).addTo(map);
+    const colors = ['#0284c7', '#10b981', '#22c55e', '#0ea5e9', '#14b8a6'];
+    fetch('/api/districts/', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((g) => {
+      if (!g) return;
+      let i = 0;
+      L.geoJSON(g, { style: () => ({ color: '#0369a1', weight: 1.4, opacity: .7, fillColor: colors[i++ % colors.length], fillOpacity: .18 }) }).addTo(map);
+    }).catch(() => {});
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {      // trôi chậm qua lại cho sinh động
+      let dir = 1, n = 0;
+      setInterval(() => { map.panBy([0.6 * dir, 0.25 * dir], { animate: false }); if (++n % 900 === 0) dir = -dir; }, 40);
+    }
+  } catch (e) { /* chỉ là nền trang trí */ }
+})();
+</script>

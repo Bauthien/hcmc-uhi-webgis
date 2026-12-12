@@ -2,11 +2,13 @@
 Django>=5.2.8,<5.3
 psycopg2-binary>=2.9.9
 pandas
-# Bản mẫu Streamlit (app.py, phương án dự phòng khi demo)
-streamlit
-folium
-streamlit-folium
 numpy
 # AI Assistant – chọn một trong hai provider (hoặc cả hai)
 google-genai>=1.0.0          # Gemini API (mặc định, AI_PROVIDER=gemini)
 openai>=1.0.0                 # OpenAI API (tùy chọn, AI_PROVIDER=openai)
+# Cập nhật dữ liệu theo tháng + dự báo cuốn chiếu trên máy chủ (ingest/, pipeline.py)
+xgboost>=3.0
+scipy
+scikit-learn                  # XGBRegressor của xgboost cần thư viện này
+earthengine-api>=1.0          # tự lấy dữ liệu vệ tinh (ingest/gee_fetch.py)
+pillow                        # xử lý logo / ảnh đại diện (trang Cài đặt)

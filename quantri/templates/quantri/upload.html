@@ -1,0 +1,176 @@
+{% extends 'quantri/base.html' %}
+{# FILE: quantri/templates/quantri/upload.html #}
+{# Trang NHẬP DỮ LIỆU CSV /manage/upload/ (view: quantri/views.py upload) #}
+{% block title %}Nhập dữ liệu CSV{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Nhập dữ liệu thủ công (CSV)</h1>
+    <p class="sub">Đường dự phòng khi không lấy tự động được (mất mạng, GEE lỗi) hoặc có file từ nguồn khác.
+      File được xử lý <b>y hệt</b> nút 🛰: làm sạch → ghi CSDL → kiểm định → dự báo lại.</p>
+  </div>
+  <div class="up-status">
+    <div><small>Dữ liệu đang có đến</small><b>{{ last|date:"m/Y" }}</b></div>
+    <span class="arrow">→</span>
+    <div class="next"><small>Tháng cần nạp tiếp</small><b>{{ next|date:"m/Y" }}</b></div>
+  </div>
+</div>
+
+<div class="up-grid">
+  <!-- ================= BIỂU MẪU 3 BƯỚC ================= -->
+  <form class="card up-form" method="post" enctype="multipart/form-data" id="up-form">{% csrf_token %}
+    <!-- Bước 1 -->
+    <div class="up-step">
+      <div class="up-num">1</div>
+      <div class="up-body">
+        <h3>Chọn file dữ liệu tháng</h3>
+        <label class="drop" id="drop-grid">
+          <input type="file" name="grid" id="grid" accept=".csv" required>
+          <span class="drop-ic">{% include 'quantri/_icon.html' with name='upload' %}</span>
+          <span class="drop-text"><b>Kéo thả file vào đây</b> hoặc <u>bấm để chọn</u></span>
+          <span class="drop-hint">Tên dạng <code>GRID_2026_05.csv</code> · tối đa 30 MB</span>
+          <span class="drop-file" id="grid-name"></span>
+        </label>
+        <p class="help">Lấy file ở đâu? Thư mục <code>du_lieu_mau/</code> (mẫu 01–06/2026) hoặc <code>data/raw/monthly/</code> trong dự án.</p>
+      </div>
+    </div>
+
+    <!-- Bước 2 -->
+    <div class="up-step">
+      <div class="up-num">2</div>
+      <div class="up-body">
+        <h3>Kiểm tra tháng của file</h3>
+        <div class="month-row">
+          <input type="month" id="month" name="month" value="{{ month_value }}" required>
+          <span class="pill info" id="month-auto" hidden>✓ Tự nhận từ tên file</span>
+        </div>
+        <p class="help">Phải nạp <b>lần lượt</b> từng tháng (tháng tiếp theo: <b>{{ next|date:"m/Y" }}</b>). Không nạp được 2020–2025 (tập huấn luyện cố định).</p>
+      </div>
+    </div>
+
+    <!-- Tùy chọn nâng cao -->
+    <details class="adv" {% if form.source or form.replace or form.era5_only %}open{% endif %}>
+      <summary><span>{% include 'quantri/_icon.html' with name='settings' %} Tùy chọn nâng cao</span><small>Thường để mặc định, chỉ dùng khi cần</small></summary>
+      <div class="adv-body">
+        <div class="opt">
+          <div class="opt-head"><b>File ảnh ghép 3 tháng</b> <span class="pill neutral">WIN_YYYY_MM.csv · tùy chọn</span></div>
+          <p>Chỉ cần khi tháng đó <b>mây che hơn 20%</b> số ô. Bước "Kiểm tra" sẽ báo nếu cần.</p>
+          <label class="drop small" id="drop-win">
+            <input type="file" name="win" id="win" accept=".csv">
+            <span class="drop-text">{% include 'quantri/_icon.html' with name='image' %} Chọn file WIN (nếu có)</span>
+            <span class="drop-file" id="win-name"></span>
+          </label>
+        </div>
+        <div class="opt">
+          <div class="opt-head"><b>Nguồn ảnh Landsat</b></div>
+          <select id="source" name="source">
+            <option value="">Tự động theo quy tắc (khuyến nghị)</option>
+            <option value="month">Ép dùng ảnh trong tháng</option>
+            <option value="win3">Ép dùng ảnh ghép 3 tháng</option>
+            <option value="bad">Đánh dấu tháng bị loại (ảnh lỗi)</option>
+          </select>
+          <p>Để <b>Tự động</b>: hệ thống tự chọn ảnh trong tháng / ảnh ghép / loại tháng theo đúng quy tắc 2020–2025.</p>
+        </div>
+        <label class="opt check-opt">
+          <input type="checkbox" name="replace" value="1" {% if form.replace %}checked{% endif %}>
+          <span><b>Nạp lại tháng mới nhất (ghi đè)</b><br>Thay số liệu tháng <b>{{ last|date:"m/Y" }}</b> bằng file mới tốt hơn.</span>
+        </label>
+        <label class="opt check-opt">
+          <input type="checkbox" name="era5_only" value="1" {% if form.era5_only %}checked{% endif %}>
+          <span><b>Chỉ cập nhật nhiệt độ không khí, lượng mưa (ERA5)</b><br>Cho tháng đã nạp nhưng đang ghi "ERA5 chưa có". Không đụng 8 chỉ số còn lại.</span>
+        </label>
+      </div>
+    </details>
+
+    <!-- Bước 3 -->
+    <div class="up-step last">
+      <div class="up-num">3</div>
+      <div class="up-body">
+        <h3>Kiểm tra rồi nạp</h3>
+        <div class="actions">
+          <button class="btn big" name="action" value="check">{% include 'quantri/_icon.html' with name='check' %} Kiểm tra file (không ghi)</button>
+          <button class="btn primary big" name="action" value="load" {% if job %}disabled title="Đang có tác vụ chạy – chờ xong"{% endif %}>{% include 'quantri/_icon.html' with name='database' %} Nạp thẳng</button>
+        </div>
+        {% if job %}<p class="help warn-text">Đang có tác vụ #{{ job.id }} chạy – nút "Nạp" tạm khóa, chờ xong ở trang Tổng quan.</p>{% endif %}
+        <p class="help">Khuyên dùng: <b>Kiểm tra</b> trước → xem kết quả bên phải → bấm <b>Nạp file này</b>.</p>
+      </div>
+    </div>
+  </form>
+
+  <!-- ================= CỘT PHẢI ================= -->
+  <div class="up-side">
+    {% if check_out %}
+    <div class="card result {% if check_ok %}ok{% else %}bad{% endif %}">
+      <div class="card-head"><h2>{% if check_ok %}✅ File hợp lệ{% elif load_blocked %}⛔ Chưa nạp được{% else %}⛔ File có lỗi{% endif %}</h2><p>{% if load_blocked %}Đã chặn trước khi ghi – CSDL không bị thay đổi{% else %}Kết quả kiểm tra (chưa ghi gì){% endif %}</p></div>
+      <pre class="log">{{ check_out }}</pre>
+      {% if check_ok and pending %}
+      <form method="post" class="pending">{% csrf_token %}
+        <p><b>{{ pending.file_name }}</b> → tháng <b>{{ pending.month }}</b></p>
+        <button class="btn primary big" name="action" value="load_pending" {% if job %}disabled{% endif %}>⇪ Nạp file này vào hệ thống</button>
+      </form>
+      {% elif not check_ok %}<p class="help">Sửa theo thông báo trên rồi chọn lại file.</p>{% endif %}
+    </div>
+    {% elif pending %}
+    <div class="card result ok">
+      <div class="card-head"><h2>✅ Có file đã kiểm tra</h2></div>
+      <form method="post" class="pending">{% csrf_token %}
+        <p><b>{{ pending.file_name }}</b> → tháng <b>{{ pending.month }}</b></p>
+        <button class="btn primary big" name="action" value="load_pending" {% if job %}disabled{% endif %}>⇪ Nạp file này vào hệ thống</button>
+      </form>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-head"><h2><span class="h-ic">{% include 'quantri/_icon.html' with name='check' %}</span> Kiểm tra file sẽ cho biết gì?</h2></div>
+      <ul class="facts">
+        <li><b>Đúng định dạng?</b> đủ cột, đúng tháng, đủ 1.981 ô.</li>
+        <li><b>Ảnh Landsat thế nào?</b> % ô bị mây che → dùng ảnh trong tháng, cần ảnh ghép 3 tháng, hay phải loại.</li>
+        <li><b>Bao nhiêu ô quan sát thật</b>, bao nhiêu ô ngoại lai bị loại.</li>
+        <li><b>ERA5 (nhiệt độ, mưa)</b> đã có hay chưa.</li>
+      </ul>
+    </div>
+
+    <details class="card fmt">
+      <summary><h2><span class="h-ic">{% include 'quantri/_icon.html' with name='database' %}</span> Định dạng file (các cột cần có)</h2></summary>
+      <p class="help" style="margin:10px 0">File CSV, mỗi dòng là <b>1 ô lưới 1 km</b> (1.981 ô; ô "Unknown" sẽ tự bỏ) – đúng dạng Google Earth Engine xuất ra.</p>
+      <div class="table-shell"><table>
+        <thead><tr><th>Cột</th><th>Ý nghĩa</th></tr></thead>
+        <tbody>
+        <tr><td><code>cell_id</code></td><td>mã ô (ví dụ 106.6879_10.7752)</td></tr>
+        <tr><td><code>year, month</code></td><td>tháng của file (phải khớp tháng chọn)</td></tr>
+        <tr><td><code>LST NDVI NDBI TVDI UTFVI</code></td><td>Landsat 8/9 (°C; không đơn vị)</td></tr>
+        <tr><td><code>NO2 CO</code></td><td>Sentinel-5P (µmol/m², mmol/m²)</td></tr>
+        <tr><td><code>AOD</code></td><td>MODIS MAIAC</td></tr>
+        <tr><td><code>T2M PRECIP</code></td><td>ERA5-Land (°C, mm/tháng) – để trống nếu chưa có</td></tr>
+        <tr><td><code>AER_AI RH WIND</code></td><td>tùy chọn – biến phụ cho mô hình</td></tr>
+        </tbody>
+      </table></div>
+    </details>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  // Hiện tên file đã chọn + kéo thả; tự điền tháng từ tên file GRID_YYYY_MM.csv
+  function bind(dropId, inputId, nameId, onPick) {
+    const drop = document.getElementById(dropId), inp = document.getElementById(inputId), out = document.getElementById(nameId);
+    const show = () => {
+      const f = inp.files[0];
+      drop.classList.toggle('has-file', !!f);
+      out.textContent = f ? '📄 ' + f.name + ' · ' + (f.size / 1024).toFixed(0) + ' KB' : '';
+      if (f && onPick) onPick(f.name);
+    };
+    inp.addEventListener('change', show);
+    ['dragenter', 'dragover'].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.add('drag'); }));
+    ['dragleave', 'drop'].forEach((e) => drop.addEventListener(e, () => drop.classList.remove('drag')));
+    drop.addEventListener('drop', (ev) => { ev.preventDefault(); if (ev.dataTransfer.files.length) { inp.files = ev.dataTransfer.files; show(); } });
+  }
+  bind('drop-grid', 'grid', 'grid-name', (name) => {
+    const m = name.match(/(\d{4})[_-](\d{2})/);
+    if (m) { document.getElementById('month').value = m[1] + '-' + m[2]; document.getElementById('month-auto').hidden = false; }
+  });
+  bind('drop-win', 'win', 'win-name');
+})();
+</script>
+{% endblock %}

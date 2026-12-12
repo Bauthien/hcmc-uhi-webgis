@@ -1,0 +1,45 @@
+{% extends 'quantri/base.html' %}
+{# FILE: quantri/templates/quantri/users.html #}
+{# Trang TÀI KHOẢN /manage/users/ (view: quantri/views.py users, user_action) #}
+{% block title %}Tài khoản{% endblock %}
+{% block content %}
+<h1>Tài khoản &amp; phân quyền</h1>
+<p class="sub"><strong>Quản trị viên</strong>: vào trang này, cập nhật / nhập dữ liệu, chạy dự báo, gắn gỡ chỉ số, quản lý tài khoản.
+  <strong>Người xem</strong>: xuất báo cáo CSV (xem WebGIS thì không cần tài khoản). Người dùng tự đăng ký luôn là Người xem; chỉ Quản trị viên đổi được vai trò. Mật khẩu được Django băm (PBKDF2), không lưu dạng chữ.</p>
+<div class="row">
+<div class="card" style="flex:2 1 560px"><div class="table-shell"><table>
+  <tr><th>Tên đăng nhập</th><th>Họ tên</th><th>Vai trò</th><th>Trạng thái</th><th>Đăng nhập gần nhất</th><th>Thao tác</th></tr>
+  {% for r in rows %}
+  <tr><td><strong>{{ r.u.username }}</strong>{% if r.u.is_superuser %} <span class="pill info">superuser</span>{% endif %}</td>
+    <td>{{ r.u.get_full_name }}</td>
+    <td>{% if r.role == 'Quản trị viên' %}<span class="pill warn">Quản trị viên</span>{% else %}<span class="pill neutral">Người xem</span>{% endif %}</td>
+    <td>{% if r.u.is_active %}<span class="pill ok">hoạt động</span>{% else %}<span class="pill err">đã khóa</span>{% endif %}</td>
+    <td class="muted">{{ r.u.last_login|date:"d/m/Y H:i"|default:"chưa" }}</td>
+    <td>{% if r.u != user %}
+      <div class="actions">
+        <form method="post" action="{% url 'quantri:user_action' r.u.pk %}">{% csrf_token %}<input type="hidden" name="action" value="role">
+          <select name="role" style="min-width:0">{% for v, t in roles %}<option value="{{ v }}" {% if v == r.role %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+          <button class="btn small">Đổi</button></form>
+        <form method="post" action="{% url 'quantri:user_action' r.u.pk %}">{% csrf_token %}<input type="hidden" name="action" value="toggle">
+          <button class="btn small {% if r.u.is_active %}danger{% endif %}">{% if r.u.is_active %}Khóa{% else %}Mở khóa{% endif %}</button></form>
+        <form method="post" action="{% url 'quantri:user_action' r.u.pk %}">{% csrf_token %}<input type="hidden" name="action" value="password">
+          <input type="password" name="password" placeholder="Mật khẩu mới" style="min-width:0;width:130px" autocomplete="new-password">
+          <button class="btn small">Đặt</button></form>
+        <form method="post" action="{% url 'quantri:user_action' r.u.pk %}" onsubmit="return confirm('Xóa hẳn tài khoản {{ r.u.username }}?')">{% csrf_token %}
+          <input type="hidden" name="action" value="delete"><button class="btn small danger">Xóa</button></form>
+      </div>{% else %}<span class="muted">(bạn)</span>{% endif %}</td></tr>
+  {% endfor %}
+</table></div></div>
+
+<form class="card" method="post" style="flex:1 1 280px">{% csrf_token %}
+  <h2>Thêm tài khoản</h2>
+  <label class="f" for="u">Tên đăng nhập</label><input type="text" id="u" name="username" value="{{ form.username|default:'' }}" required autocomplete="off">
+  <label class="f" for="n">Họ tên</label><input type="text" id="n" name="full_name" value="{{ form.full_name|default:'' }}">
+  <label class="f" for="p">Mật khẩu</label><input type="password" id="p" name="password" required autocomplete="new-password">
+  <p class="help">Ít nhất 8 ký tự, không quá phổ biến, không toàn số.</p>
+  <label class="f" for="r">Vai trò</label>
+  <select id="r" name="role">{% for v, t in roles %}<option value="{{ v }}" {% if v == 'Người xem' %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+  <div style="margin-top:14px"><button class="btn primary">Tạo tài khoản</button></div>
+</form>
+</div>
+{% endblock %}

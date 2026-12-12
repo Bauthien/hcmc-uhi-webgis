@@ -1,0 +1,263 @@
+{% extends 'quantri/base.html' %}
+{# FILE: quantri/templates/quantri/dashboard.html #}
+{# Trang TỔNG QUAN /manage/ (view: quantri/views.py dashboard). Các nút cập nhật gửi tới /manage/run/<loại>/ #}
+{% block title %}Tổng quan{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Tổng quan &amp; cập nhật dữ liệu</h1>
+    <p class="sub">Đưa dữ liệu tháng mới vào hệ thống và theo dõi tiến độ.</p>
+  </div>
+  <div class="gee-line" id="gee-line" data-url="{% url 'quantri:gee_status' %}">
+    <span class="pill neutral" id="gee-pill">Đang kiểm tra Google Earth Engine…</span>
+  </div>
+</div>
+
+<!-- ===== 1. Hệ thống đang ở đâu ===== -->
+<div class="grid">
+  <div class="card stat a-green"><div class="label">Dữ liệu thật đang có</div>
+    <div class="value">{{ st.first|date:"m/Y" }} – {{ st.last|date:"m/Y" }}</div>
+    <div class="hint">{{ st.n_months }} tháng · trong đó <b>{{ st.n_2026 }}</b> tháng cập nhật từ 2026</div></div>
+  <div class="card stat a-cyan"><div class="label">Tháng cần lấy tiếp theo</div>
+    <div class="value">{{ st.next|date:"m/Y" }}</div>
+    <div class="hint">{% if st.next_file %}<span class="pill ok">Đã có file sẵn</span>
+      {% elif st.next_ready %}<span class="pill info">Lấy được từ vệ tinh</span>
+      {% else %}<span class="pill warn">Chờ vệ tinh đủ ảnh</span> từ {{ st.next_ready_from|date:"d/m/Y" }}{% endif %}</div></div>
+  <div class="card stat a-amber"><div class="label">Dự báo đang hiển thị</div>
+    <div class="value">{% if st.forecast.n %}{{ st.forecast.a|date:"m/Y" }} – {{ st.forecast.b|date:"m/Y" }}{% else %}chưa có{% endif %}</div>
+    <div class="hint">Mốc đã chọn: <b>{{ st.forecast_end_saved }}</b> · <a href="{% url 'quantri:forecast' %}">đổi mốc</a></div></div>
+  <div class="card stat a-violet"><div class="label">Đã kiểm định</div>
+    <div class="value">{{ st.validation.n|default:0 }} tháng</div>
+    <div class="hint">dự báo cũ so với số thật · Mô hình {% if st.models_ready %}<span class="pill ok">sẵn sàng</span>{% else %}<span class="pill err">chưa có</span>{% endif %}</div></div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>Trục thời gian</h2><p>Giống thanh thời gian trên WebGIS</p></div>
+  <div class="timeline">
+    <div class="tl-seg tl-train"><b>① Lịch sử (cố định)</b><span>{{ st.first|date:"m/Y" }} – {{ st.train_end|date:"m/Y" }}</span></div>
+    <div class="tl-seg tl-obs"><b>② Dữ liệu 2026+</b><span>{% if st.n_2026 %}01/2026 – {{ st.last|date:"m/Y" }} · {{ st.n_2026 }} tháng{% else %}chưa có tháng nào{% endif %}</span></div>
+    <div class="tl-seg tl-xgb"><b>③ Dự báo XGBoost</b><span>{% if st.forecast.n %}{{ st.forecast.a|date:"m/Y" }} – {{ st.fc_xgb_end|date:"m/Y" }}{% endif %}</span></div>
+    <div class="tl-seg tl-clim"><b>④ Khí hậu (tin cậy thấp)</b><span>{% if st.forecast.n %}{{ st.fc_clim_start|date:"m/Y" }} – {{ st.forecast.b|date:"m/Y" }}{% endif %}</span></div>
+  </div>
+  <p class="help">Mỗi tháng nạp thêm: ② dài ra, ③ ④ dịch sang phải. Mốc cuối ④ đổi ở <a href="{% url 'quantri:forecast' %}">Dự báo theo yêu cầu</a>.</p>
+</div>
+
+<!-- ===== 2. Tác vụ đang chạy ===== -->
+<div class="card job-card" id="job-box" {% if not job %}hidden{% endif %}
+     data-url="{% if job %}{% url 'quantri:job_status' job.id %}{% endif %}"
+     data-cancel="{% if job %}{% url 'quantri:job_cancel' job.id %}{% endif %}">
+  <div class="job-top">
+    <span class="spinner" id="job-spin"></span>
+    <b>Tác vụ #<span id="job-id">{{ job.id }}</span> · {{ job.get_kind_display }}</b>
+    <span class="pill info" id="job-status">{{ job.get_status_display }}</span>
+    <span class="grow"></span>
+    {% if job.kind == 'fetch' or job.kind == 'all' %}
+    <button class="btn danger small" id="job-stop" type="button" {% if job.cancel_requested %}disabled{% endif %}
+            title="Dừng TRƯỚC tháng kế tiếp; tháng đang xử lý vẫn làm cho xong để dữ liệu không dở dang">■ Dừng sau tháng này</button>
+    {% endif %}
+  </div>
+  <div class="bar"><span></span></div>
+  <div class="muted" id="job-msg">{{ job.message }}</div>
+  <pre class="log" id="job-log">{{ job.output }}</pre>
+</div>
+
+<!-- ===== 3. Cập nhật dữ liệu ===== -->
+<div class="upd-grid">
+  <!-- Bảng điều khiển chính: chọn nguồn + nạp đến tháng nào, 1 nút -->
+  <form class="card upd-main" method="post" id="upd-form"
+        data-fetch="{% url 'quantri:run' 'fetch' %}" data-file="{% url 'quantri:run' 'all' %}"
+        action="{% url 'quantri:run' 'fetch' %}">{% csrf_token %}
+    <div class="upd-head">
+      <span class="upd-ic">{% include 'quantri/_icon.html' with name='satellite' %}</span>
+      <div><h2>Cập nhật dữ liệu</h2><p>Làm sạch → ghi CSDL → kiểm định → dự báo lại, tự động cho từng tháng</p></div>
+    </div>
+
+    <div class="upd-field">
+      <label>Nguồn dữ liệu</label>
+      <div class="seg" role="radiogroup">
+        <label><input type="radio" name="src" value="fetch" checked>
+          <span>{% include 'quantri/_icon.html' with name='satellite' %} Vệ tinh (GEE)<small>≈1,5 phút/tháng</small></span></label>
+        <label {% if not st.file_until %}class="off" title="Chưa có file tháng {{ st.next|date:'m/Y' }}"{% endif %}>
+          <input type="radio" name="src" value="file" {% if not st.file_until %}disabled{% endif %}>
+          <span>{% include 'quantri/_icon.html' with name='database' %} File có sẵn<small>{% if st.file_until %}≈30 giây/tháng · đến {{ st.file_until|date:"m/Y" }}{% else %}chưa có file{% endif %}</small></span></label>
+      </div>
+    </div>
+
+    <div class="upd-field">
+      <label>Nạp từ <b>{{ st.next|date:"m/Y" }}</b> đến</label>
+      <div class="upd-range">
+        <input type="month" name="to" id="upd-to" min="{{ st.next|date:'Y-m' }}" data-from="{{ st.next|date:'Y-m' }}"
+               data-file-max="{{ st.file_until|date:'Y-m' }}">
+        <div class="chips">
+          <button type="button" data-n="1">1 tháng</button>
+          <button type="button" data-n="3">3 tháng</button>
+          <button type="button" data-n="6">6 tháng</button>
+          <button type="button" data-n="0" class="on">Tất cả</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="upd-run">
+      <button class="btn primary big" id="upd-btn" {% if job %}disabled{% endif %}>Cập nhật</button>
+      <span class="upd-est" id="upd-est"></span>
+    </div>
+    {% if job %}<p class="help warn-text">Đang chạy tác vụ #{{ job.id }} – chờ xong rồi bấm tiếp.</p>{% endif %}
+  </form>
+
+  <!-- Công cụ khác: mỗi dòng 1 việc -->
+  <div class="card upd-tools">
+    <div class="card-head"><h2>Công cụ khác</h2></div>
+    <div class="tool">
+      <span class="t-ic">{% include 'quantri/_icon.html' with name='upload' %}</span>
+      <div class="t-body"><b>Nhập file CSV</b><small>Khi mất mạng hoặc có file từ nguồn khác</small></div>
+      <a class="btn small" href="{% url 'quantri:upload' %}">Mở</a>
+    </div>
+    <form class="tool" method="post" action="{% url 'quantri:run' 'era5' %}">{% csrf_token %}
+      <span class="t-ic">{% include 'quantri/_icon.html' with name='thermo' %}</span>
+      <div class="t-body"><b>Bổ sung T2M, lượng mưa</b><small>ERA5 ra trễ 2–3 tháng</small></div>
+      {% if st.no_era5 %}
+        <select name="month" class="small">{% for m in st.no_era5 %}<option value="{{ m.obs_month|date:'Y-m' }}">{{ m.obs_month|date:"m/Y" }}</option>{% endfor %}</select>
+        <button class="btn small" {% if job %}disabled{% endif %}>Bổ sung</button>
+      {% else %}<span class="pill ok">Đã đủ</span>{% endif %}
+    </form>
+    <div class="tool">
+      <span class="t-ic">{% include 'quantri/_icon.html' with name='forecast' %}</span>
+      <div class="t-body"><b>Dự báo theo yêu cầu</b><small>Đang đến {{ st.forecast_end_saved }}</small></div>
+      <a class="btn small" href="{% url 'quantri:forecast' %}">Mở</a>
+    </div>
+    <form class="tool" method="post" action="{% url 'quantri:run' 'train' %}" onsubmit="return confirm('Huấn luyện lại 40 mô hình trên 2020-2025 (khoảng 3 phút). Tiếp tục?')">{% csrf_token %}
+      <span class="t-ic">{% include 'quantri/_icon.html' with name='brain' %}</span>
+      <div class="t-body"><b>Huấn luyện lại mô hình</b><small>Hiếm khi cần · ≈3 phút</small></div>
+      <button class="btn small" {% if job %}disabled{% endif %}>Chạy</button>
+    </form>
+    <p class="help tool-note">Lịch tự động chạy cập nhật vệ tinh vào ngày 16 hằng tháng.</p>
+  </div>
+</div>
+
+<!-- ===== 4. Kết quả các tháng đã cập nhật ===== -->
+<div class="card">
+  <div class="card-head"><h2>Các tháng đã cập nhật</h2><p>Từ 01/2026</p></div>
+  <div class="table-shell scroll"><table>
+    <thead><tr><th>Tháng</th><th>Ảnh Landsat</th><th>Ô quan sát thật</th><th>Ô ngoại lai</th><th>ERA5-Land (T2M, mưa)</th><th>Nguồn</th><th>Nạp lúc</th><th>Người nạp</th></tr></thead>
+    <tbody>
+    {% for m in st.months %}
+    <tr><td><strong>{{ m.obs_month|date:"m/Y" }}</strong></td>
+      <td>{% if m.ls_source == 'month' %}<span class="pill ok">trong tháng</span>{% elif m.ls_source == 'win3' %}<span class="pill info">ghép 3 tháng</span>{% else %}<span class="pill err">bị loại (mây/lỗi)</span>{% endif %}</td>
+      <td>{{ m.n_observed }} / 1981</td><td>{{ m.n_outlier }}</td>
+      <td>{% if m.era5_available %}<span class="pill ok">có</span>{% else %}<span class="pill warn">chưa có</span>{% endif %}</td>
+      <td>{{ m.data_source }}</td><td>{{ m.loaded_at|date:"d/m/Y H:i" }}</td><td>{{ m.loaded_by|default:"" }}</td></tr>
+    {% empty %}<tr><td colspan="8" class="muted">Chưa có tháng nào sau 12/2025 – bấm “Cập nhật” ở trên để bắt đầu.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+
+<div class="row">
+  <div class="card">
+    <div class="card-head"><h2>Tác vụ gần đây</h2><p>Rê chuột vào trạng thái để xem chi tiết</p></div>
+    <div class="table-shell scroll"><table>
+      <thead><tr><th>#</th><th>Thao tác</th><th>Trạng thái</th><th>Người</th><th>Lúc</th></tr></thead>
+      <tbody>
+      {% for j in jobs %}<tr><td>{{ j.id }}</td><td>{{ j.get_kind_display }}{% if j.params.month %} {{ j.params.month }}{% endif %}{% if j.params.until %} → {{ j.params.until }}{% endif %}{% if j.params.to %} → {{ j.params.to }}{% endif %}</td>
+        <td><span class="pill {% if j.status == 'ok' %}ok{% elif j.status == 'error' %}err{% elif j.status == 'stopped' %}warn{% else %}info{% endif %}" title="{{ j.message }}">{{ j.get_status_display }}</span></td>
+        <td>{{ j.created_by.username|default:"" }}</td><td>{{ j.created_at|date:"d/m H:i" }}</td></tr>
+      {% empty %}<tr><td colspan="5" class="muted">Chưa có</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Nhật ký hệ thống</h2><p>Kể cả lịch tự động</p></div>
+    <div class="table-shell scroll"><table>
+      <thead><tr><th>Lúc</th><th>Việc</th><th>Tháng</th><th></th><th>Chi tiết</th></tr></thead>
+      <tbody>
+      {% for l in st.logs %}<tr><td>{{ l.run_at|date:"d/m H:i" }}</td><td>{{ l.action }}</td><td>{{ l.obs_month|date:"m/Y" }}</td>
+        <td><span class="pill {% if l.status == 'ok' %}ok{% elif l.status == 'error' %}err{% else %}neutral{% endif %}">{{ l.status }}</span></td>
+        <td class="msgcell">{{ l.message|truncatechars:150 }}</td></tr>
+      {% empty %}<tr><td colspan="5" class="muted">Chưa có</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- ===== 5. Chế độ trình diễn ===== -->
+<div class="card danger-zone">
+  <div class="card-head"><h2>Chế độ trình diễn</h2><p>Trước buổi bảo vệ</p></div>
+  <p class="help" style="margin-top:0">Xóa dữ liệu từ 01/2026 để demo lại từ đầu. <b>2020–2025 không bị đụng</b>, file nguồn vẫn còn.</p>
+  <form class="actions" method="post" action="{% url 'quantri:run' 'reset' %}" onsubmit="return confirm('Xóa toàn bộ dữ liệu từ 01/2026?')">{% csrf_token %}
+    <input type="text" name="confirm" placeholder="Gõ XOA để xác nhận" style="min-width:180px">
+    <button class="btn danger" {% if job %}disabled{% endif %}>Đưa về hết 12/2025</button>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(async function () {                       // tình trạng kết nối GEE (mất vài giây nên hỏi sau khi trang tải)
+  const line = document.getElementById('gee-line'), pill = document.getElementById('gee-pill');
+  try {
+    const r = await (await fetch(line.dataset.url, { credentials: 'same-origin' })).json();
+    pill.className = 'pill ' + (r.ok ? 'ok' : 'err');
+    pill.textContent = r.ok ? '● ' + r.message : '● Chưa kết nối Google Earth Engine';
+    if (!r.ok) { const p = document.createElement('div'); p.className = 'help'; p.textContent = r.message; line.appendChild(p); }
+  } catch (e) { pill.className = 'pill err'; pill.textContent = 'Không kiểm tra được GEE'; }
+})();
+(function () {                             // theo dõi tác vụ đang chạy + nút Dừng
+  const box = document.getElementById('job-box');
+  if (!box || box.hidden || !box.dataset.url) return;
+  const log = document.getElementById('job-log'), stop = document.getElementById('job-stop');
+  const csrf = (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || '';
+  if (stop) stop.addEventListener('click', async () => {
+    if (!confirm('Dừng sau khi xong tháng đang xử lý? Các tháng đã nạp được giữ nguyên.')) return;
+    stop.disabled = true; stop.textContent = 'Đang chờ xong tháng này…';
+    await fetch(box.dataset.cancel, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': csrf } });
+  });
+  async function poll() {
+    try {
+      const j = await (await fetch(box.dataset.url, { credentials: 'same-origin' })).json();
+      document.getElementById('job-status').textContent = j.status_text + (j.cancel_requested && j.running ? ' · sẽ dừng' : '');
+      document.getElementById('job-msg').textContent = j.message;
+      log.textContent = j.output; log.scrollTop = log.scrollHeight;
+      if (j.running) setTimeout(poll, 2000); else setTimeout(() => location.reload(), 1200);
+    } catch (e) { setTimeout(poll, 4000); }
+  }
+  poll();
+})();
+
+// Bảng "Cập nhật dữ liệu": chọn nguồn, nạp đến tháng nào, ước lượng thời gian
+(function () {
+  const f = document.getElementById('upd-form'); if (!f) return;
+  const to = document.getElementById('upd-to'), est = document.getElementById('upd-est'), btn = document.getElementById('upd-btn');
+  const chips = [...f.querySelectorAll('.chips button')];
+  const [y0, m0] = to.dataset.from.split('-').map(Number);
+  const ym = (n) => { const t = y0 * 12 + m0 - 1 + n; return Math.floor(t / 12) + '-' + String(t % 12 + 1).padStart(2, '0'); };
+  const fmt = (v) => v.slice(5) + '/' + v.slice(0, 4);
+  const src = () => f.querySelector('input[name=src]:checked').value;
+  function upd() {
+    const file = src() === 'file', max = to.dataset.fileMax;
+    f.action = file ? f.dataset.file : f.dataset.fetch;
+    to.max = file && max ? max : '';
+    if (file && max && to.value > max) to.value = max;
+    let n = null;
+    if (to.value) { const [y, m] = to.value.split('-').map(Number); n = (y - y0) * 12 + (m - m0) + 1; }
+    else if (file && max) n = (+max.slice(0, 4) - y0) * 12 + (+max.slice(5) - m0) + 1;
+    chips.forEach((c) => c.classList.toggle('on', (+c.dataset.n === 0 && !to.value) || (+c.dataset.n && +c.dataset.n === n && to.value)));
+    if (n !== null && n < 1) { est.textContent = 'Chọn từ ' + fmt(to.dataset.from) + ' trở đi'; btn.disabled = true; return; }
+    btn.disabled = btn.hasAttribute('data-busy');
+    const last = to.value || (file ? max : '');
+    btn.textContent = n ? 'Cập nhật ' + n + ' tháng' : 'Cập nhật tất cả';
+    if (n) {
+      const min = Math.max(1, Math.round(n * (file ? 30 : 90) / 60));
+      est.textContent = fmt(to.dataset.from) + (n > 1 ? ' → ' + fmt(last) : '') + ' · khoảng ' + min + ' phút';
+    } else est.textContent = 'Đến tháng mới nhất vệ tinh đã có đủ ảnh';
+  }
+  if (btn.disabled) btn.setAttribute('data-busy', '');
+  chips.forEach((c) => c.addEventListener('click', () => {
+    const n = +c.dataset.n, max = src() === 'file' ? to.dataset.fileMax : '';
+    let v = n ? ym(n - 1) : '';
+    if (v && max && v > max) v = max;
+    to.value = v; upd();
+  }));
+  to.addEventListener('input', upd);
+  f.querySelectorAll('input[name=src]').forEach((r) => r.addEventListener('change', upd));
+  upd();
+})();
+</script>
+{% endblock %}

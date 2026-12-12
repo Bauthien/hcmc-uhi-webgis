@@ -12,3 +12,6 @@ staticfiles/
 data/
 outputs/
 
+# Tài liệu bàn giao nội bộ, nhật ký lịch chạy, file admin tải lên (đã nằm trong data/)
+docs/noi_bo/
+logs/

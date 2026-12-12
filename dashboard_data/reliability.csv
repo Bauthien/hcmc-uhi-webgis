@@ -1,4 +1,4 @@
-indicator,horizon,rmse_model,rmse_climatology,vs_climatology_pct,err_q10,err_q90,reliability
+﻿indicator,horizon,rmse_model,rmse_climatology,vs_climatology_pct,err_q10,err_q90,reliability
 UTFVI,1,0.00707,0.00743,-4.88707,-0.00878,0.00793,Cải thiện nhẹ
 UTFVI,2,0.00737,0.00743,-0.75899,-0.00922,0.00795,Tương đương khí hậu
 UTFVI,3,0.00733,0.00743,-1.30543,-0.00866,0.00801,Tương đương khí hậu
@@ -27,7 +27,7 @@ AOD,1,0.06774,0.07175,-5.58127,-0.10268,0.069,Cải thiện so với khí hậu
 AOD,2,0.07264,0.07175,1.24045,-0.10813,0.08089,Tương đương khí hậu
 AOD,3,0.07281,0.07175,1.48189,-0.10629,0.07508,Tương đương khí hậu
 AOD,4,0.07083,0.07175,-1.26939,-0.09728,0.08495,Tương đương khí hậu
-NDBI,1,0.0321,0.0355,-9.58,-0.041,0.038,Cải thiện so với khí hậu
-NDBI,2,0.0335,0.0355,-5.63,-0.045,0.042,Cải thiện nhẹ
-NDBI,3,0.0348,0.0355,-1.97,-0.049,0.046,Tương đương khí hậu
-NDBI,4,0.0352,0.0355,-0.85,-0.052,0.048,Tương đương khí hậu
+NDBI,1,0.04254,0.04505,-5.57481,-0.03759,0.0435,Cải thiện so với khí hậu
+NDBI,2,0.04514,0.04505,0.20758,-0.04041,0.0485,Tương đương khí hậu
+NDBI,3,0.04515,0.04505,0.23041,-0.04048,0.04884,Tương đương khí hậu
+NDBI,4,0.04503,0.04505,-0.03632,-0.04051,0.0485,Tương đương khí hậu

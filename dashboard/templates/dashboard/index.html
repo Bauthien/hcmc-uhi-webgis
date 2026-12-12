@@ -1,90 +1,148 @@
 {% load static %}<!doctype html>
+{# ========================================================================================== #}
+{# FILE: dashboard/templates/dashboard/index.html   -   KHUNG HTML CỦA TRANG WEBGIS (trang chủ "/") #}
+{# Ai dùng : dashboard/views.py hàm index() trả về file này. #}
+{# Ghi chú : phần lớn nội dung (bản đồ, bảng, biểu đồ, danh sách chỉ số) được app.js điền vào theo id. #}
+{#           Ví dụ <div id="metrics"> được app.js renderMetrics() điền. Muốn biết chỗ nào điền, tìm id trong app.js. #}
+{#           Chú thích bắt đầu bằng dấu ngoặc-nhọn-thăng là chú thích của Django: KHÔNG gửi xuống trình duyệt. #}
+{# ========================================================================================== #}
 <html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrfmiddlewaretoken" content="{{ csrf_token }}">
-  <title>Môi trường TP.HCM 2020-2026</title>
+  {# [SUA-GIAO-DIEN] Tiêu đề tab trình duyệt; brand.name đổi được ở Quản trị > Cài đặt #}
+  <title>{{ brand.name }} · Môi trường TP.HCM</title>
+  {# Phông chữ Google Fonts #}
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Montserrat:ital,wght@0,700;0,800;1,800;1,900&display=swap">
+  <link rel="icon" type="image/png" href="{{ brand.logo_url }}">
+  {# Thư viện bản đồ Leaflet (đóng gói sẵn trong static/dashboard/vendor/) và CSS giao diện app.css (?v=14 để trình duyệt tải bản mới) #}
   <link rel="stylesheet" href="{% static 'dashboard/vendor/leaflet.css' %}">
-  <link rel="stylesheet" href="{% static 'dashboard/app.css' %}?v=7">
+  <link rel="stylesheet" href="{% static 'dashboard/app.css' %}?v=14">
 </head>
-<body>
+{# data-auth = 1 nếu đã đăng nhập (app.js dùng để quyết định có cho xuất CSV) #}
+<body data-auth="{% if user.is_authenticated %}1{% else %}0{% endif %}" data-login="{% url 'login' %}" data-signup="{% url 'signup' %}">
+<div class="top-progress" id="top-progress"></div>
 <div class="app">
   <!-- ===== Thanh bên: bộ lọc ===== -->
   <aside class="sidebar" id="sidebar">
+    <a class="side-brand" href="{% url 'index' %}" title="WebGIS Môi trường TP.HCM">
+      <span class="brand-logo"><img src="{{ brand.logo_url }}" alt="Logo"></span>
+      <span class="brand-text"><span class="brand-name">{{ brand.name }}</span>
+        <span class="brand-tag"><i></i>{{ brand.tagline }}</span></span>
+    </a>
+    {# [SUA-GIAO-DIEN] Chữ tiêu đề 'Bộ lọc' trên thanh bên #}
     <h1>Bộ lọc</h1>
+    {# Ô chọn chế độ: Lịch sử / Dự báo (chữ được app.js setupLabels thay bằng khoảng tháng thật) #}
     <div class="field">
       <span class="field-label">Chế độ xem</span>
-      <label class="radio"><input type="radio" name="mode" value="history" checked><span>Lịch sử 2020-2026</span></label>
-      <label class="radio"><input type="radio" name="mode" value="forecast"><span>Dự báo 9-12/2026</span></label>
+      <label class="radio"><input type="radio" name="mode" value="history" checked><span id="lbl-mode-history">Lịch sử quan trắc</span></label>
+      <label class="radio"><input type="radio" name="mode" value="forecast"><span id="lbl-mode-forecast">Dự báo</span></label>
     </div>
+    {# [SUA-CHI-SO] Ô chọn chỉ số - để trống, app.js (updateIndicatorSelect) tự đổ danh sách từ /api/meta/. #}
+    {# KHÔNG sửa danh sách chỉ số ở đây; sửa ở dashboard/api.py (INDICATORS) hoặc trang /manage/indicators/ #}
     <div class="field">
       <label class="field-label" for="sel-indicator">Lớp dữ liệu</label>
       <select id="sel-indicator"></select>
     </div>
+    {# Ô chọn quận (app.js thêm danh sách quận vào sau dòng 'Toàn thành phố') #}
     <div class="field">
       <label class="field-label" for="sel-district">Khu vực</label>
       <select id="sel-district"><option value="all">Toàn thành phố</option></select>
     </div>
+    {# Thanh trượt tháng + nút phát time-lapse + chọn tốc độ #}
     <div class="field">
       <div class="slider-head"><label class="field-label" for="rng-month" id="lbl-month">Tháng</label><span id="month-value"></span></div>
       <input type="range" id="rng-month" min="0" max="0" value="0">
+      <div class="month-phase" id="month-phase"></div>
+      <div class="player">
+        <button type="button" class="play-btn" id="btn-play" title="Tự chạy qua các tháng (time-lapse)">▶ Phát chuỗi thời gian</button>
+        <select id="sel-speed" title="Tốc độ">
+          <option value="600">Nhanh</option><option value="1200" selected>Vừa</option><option value="2200">Chậm</option>
+        </select>
+      </div>
     </div>
+    {# Tick 'chỉ ô có ảnh Landsat thật' (chỉ hiện ở chế độ Lịch sử) #}
     <div class="field" id="wrap-observed">
       <label class="check"><input type="checkbox" id="chk-observed"><span>Chỉ hiển thị ô có ảnh Landsat quan sát thật</span></label>
     </div>
     <div class="side-warning" id="side-warning" hidden>Tháng này không có ảnh Landsat đáng tin cậy: giá trị là nội suy.</div>
+    {# Kiểu hiển thị dự báo (chỉ hiện ở chế độ Dự báo) #}
     <div class="field" id="wrap-view" hidden>
       <span class="field-label">Hiển thị</span>
       <label class="radio"><input type="radio" name="view" value="forecast" checked><span>Dự báo</span></label>
       <label class="radio"><input type="radio" name="view" value="climatology"><span>Khí hậu theo tháng</span></label>
       <label class="radio"><input type="radio" name="view" value="diff"><span>Chênh (dự báo - khí hậu)</span></label>
     </div>
+    {# Kiểu thang màu bản đồ #}
     <div class="field" id="wrap-scale">
-      <span class="field-label" title="Tự động: min–max theo dữ liệu tháng và khu vực đang chọn. Cố định: dải phân vị 2–98% toàn kỳ 2020–2026. Chế độ chênh lệch luôn dùng thang đối xứng quanh 0.">Thang màu bản đồ ⓘ</span>
+      <span class="field-label" title="Tự động: theo dữ liệu tháng và khu vực đang chọn. Cố định: dải phân vị 2–98% toàn bộ lịch sử. Chế độ chênh lệch luôn dùng thang đối xứng quanh 0.">Thang màu bản đồ ⓘ</span>
       <label class="radio"><input type="radio" name="scale" value="auto" checked><span>Tự động theo tháng hiện tại</span></label>
-      <label class="radio"><input type="radio" name="scale" value="fixed"><span>Cố định toàn kỳ 2020–2026</span></label>
+      <label class="radio"><input type="radio" name="scale" value="fixed"><span>Cố định toàn bộ lịch sử</span></label>
     </div>
   </aside>
 
   <main class="content">
     <button class="menu-btn" id="menu-btn" aria-label="Mở bộ lọc">☰ Bộ lọc</button>
     <!-- ===== Tiêu đề ===== -->
+    {# Khung tiêu đề lớn: app.js renderHeader() điền nội dung #}
     <div class="page-hero">
-      <div>
+      <div class="hero-main">
+        {# [SUA-GIAO-DIEN] Dòng chữ nhỏ phía trên tiêu đề #}
         <div class="hero-kicker">Environment intelligence · TP. Hồ Chí Minh</div>
         <div class="hero-title" id="hero-title"></div>
         <div class="hero-subtitle" id="hero-subtitle"></div>
         <div class="hero-tag-list" id="hero-tags"></div>
       </div>
-      <button class="btn" id="btn-csv">↓&nbsp; Xuất báo cáo CSV</button>
+      {# Góc phải: tên người dùng, nút Quản trị (chỉ admin), Đăng xuất hoặc Đăng nhập/Đăng ký, nút Xuất CSV #}
+      <div class="hero-actions">
+        <div class="user-bar">
+          {% if user.is_authenticated %}
+            <span class="user-chip" title="{{ role }}">{% if my_avatar %}<img class="avatar" src="{{ my_avatar }}" alt="" style="object-fit:cover">{% else %}<span class="avatar">{{ user.username|slice:":1"|upper }}</span>{% endif %}{{ user.get_full_name|default:user.username }} · {{ role }}</span>
+            {% if is_admin %}<a class="btn btn-accent" href="{% url 'quantri:dashboard' %}">⚙&nbsp; Quản trị</a>{% endif %}
+            <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn">Đăng xuất</button></form>
+          {% else %}
+            <a class="btn" href="{% url 'login' %}" id="lnk-login">Đăng nhập</a>
+            <a class="btn btn-accent" href="{% url 'signup' %}" id="lnk-signup">Đăng ký</a>
+          {% endif %}
+        </div>
+        <button class="btn" id="btn-csv" title="{% if not user.is_authenticated %}Cần đăng nhập để xuất CSV{% endif %}">↓&nbsp; Xuất báo cáo CSV{% if not user.is_authenticated %} 🔒{% endif %}</button>
+      </div>
     </div>
+
+    <!-- Dòng thời gian dữ liệu: lịch sử cố định | dữ liệu cập nhật | dự báo XGBoost | khí hậu -->
+    <div class="data-timeline" id="data-timeline"></div>
 
     <div class="insight-banner">
       <div class="insight-icon">i</div>
       <div class="insight-copy" id="insight"></div>
     </div>
 
+    {# [SUA-GIAO-DIEN] 5 TAB. Muốn ẩn 1 tab: xoá nút <button> ở đây VÀ khối <section id='tab-...'> tương ứng bên dưới #}
+    {# (data-tab='xxx' phải khớp với id='tab-xxx') #}
     <nav class="tabs" role="tablist">
       <button class="tab active" data-tab="map" role="tab">Bản đồ</button>
       <button class="tab" data-tab="history" role="tab">Biểu đồ lịch sử</button>
       <button class="tab" data-tab="forecast" role="tab">Dự báo</button>
-      <button class="tab" data-tab="validation" role="tab">Kiểm định 2026</button>
-      <button class="tab" data-tab="about" role="tab">Giới thiệu</button>
+      <button class="tab" data-tab="validation" role="tab">Kiểm định dự báo</button>
+      <button class="tab" data-tab="about" role="tab">Giới thiệu &amp; cơ chế</button>
     </nav>
 
     <!-- ===== Bản đồ ===== -->
     <section class="panel active" id="tab-map">
-      <div class="panel-heading"><h2>Phân bố không gian</h2><span>Nhấp vào một ô để chọn quận/huyện</span></div>
+      <div class="panel-heading"><h2>Phân bố không gian</h2><span>Nhấp vào một ô để chọn quận/huyện · bấm ▶ để xem chuyển động theo tháng</span></div>
       <div class="callout" id="map-info" hidden></div>
       <div class="map-wrap">
         <div id="map"></div>
+        <div class="map-loading" id="map-loading" hidden><span></span>Đang tải…</div>
+        <div class="map-month-badge" id="map-month-badge"></div>
         <div class="map-msg" id="map-msg" hidden></div>
       </div>
+      {# 4 thẻ số liệu dưới bản đồ (app.js renderMetrics) #}
       <div class="metric-grid" id="metrics"></div>
       <div class="panel-heading"><h2>Xếp hạng quận / huyện</h2><span>So sánh các khu vực nổi bật</span></div>
+      {# Bảng xếp hạng top 5 + mở rộng xem tất cả (app.js renderRanking) #}
       <div class="callout" id="rank-callout" hidden></div>
       <div id="rank-top"></div>
       <details class="expander" id="rank-all-wrap">
@@ -109,35 +167,46 @@
       <div class="section-title"><div><h2 id="fc-title"></h2><p id="fc-sub"></p></div></div>
       <div class="chart-box"><canvas id="chart-forecast"></canvas></div>
       <p class="caption" id="fc-note"></p>
-      <div class="section-title"><div><h2>Bảng tổng hợp 4 tháng dự báo (09–12/2026)</h2><p id="fc-table-sub"></p></div></div>
+      <div class="section-title"><div><h2>Bảng tổng hợp các tháng dự báo</h2><p id="fc-table-sub"></p></div></div>
       <div id="fc-table"></div>
-      <div class="section-title"><div><h2>Độ tin cậy dự báo</h2><p id="rel-sub"></p></div></div>
+      <div class="section-title"><div><h2>Độ tin cậy dự báo theo tầm</h2><p id="rel-sub"></p></div></div>
       <div id="rel-table"></div>
-      <p class="caption">Bảng RMSE là kết quả đánh giá gộp toàn thành phố trên tập kiểm thử 2026. Số âm ở cột "So khí hậu (%)" nghĩa là mô hình có sai số thấp hơn đường cơ sở khí hậu.</p>
+      <p class="caption">RMSE gộp toàn thành phố, đánh giá khi xây dựng mô hình (kiểm thử 01–08/2026, dự báo trước 1–4 tháng).
+        Số âm ở cột "So khí hậu (%)" nghĩa là mô hình có sai số thấp hơn đường cơ sở khí hậu. Từ tầm 5 tháng trở đi hệ thống dùng
+        đường cơ sở khí hậu, độ tin cậy thấp.</p>
       <div id="fc-notes"></div>
     </section>
 
-    <!-- ===== Kiểm định 2026 ===== -->
+    <!-- ===== Kiểm định ===== -->
     <section class="panel" id="tab-validation">
       <div class="section-title"><div><h2 id="val-title"></h2><p id="val-sub"></p></div></div>
-      <div class="chart-box"><canvas id="chart-validation"></canvas></div>
-      <p class="caption" id="val-note"></p>
-      <div class="metric-grid three" id="val-metrics"></div>
-      <div class="section-title"><div><h2>Chi tiết kiểm định từng tháng (1–8/2026)</h2><p id="val-table-sub"></p></div></div>
-      <div id="val-table"></div>
-      <p class="caption" id="val-table-note"></p>
+      <div class="empty-state" id="val-empty" hidden></div>
+      <div id="val-body">
+        <div class="chart-box"><canvas id="chart-validation"></canvas></div>
+        <p class="caption" id="val-note"></p>
+        <div class="metric-grid three" id="val-metrics"></div>
+        <div class="section-title"><div><h2>Chi tiết kiểm định từng tháng</h2><p id="val-table-sub"></p></div></div>
+        <div id="val-table"></div>
+        <p class="caption" id="val-table-note"></p>
+      </div>
     </section>
 
     <!-- ===== Giới thiệu ===== -->
     <section class="panel" id="tab-about">
+      <div class="section-title"><div><h2>Cơ chế cập nhật &amp; dự báo cuốn chiếu</h2><p>Dữ liệu được chia thành 4 giai đoạn trên trục thời gian</p></div></div>
+      <div class="about-flow" id="about-flow"></div>
       <div class="section-title"><div><h2>Dữ liệu &amp; phương pháp</h2><p>Nguồn dữ liệu, quy trình dự báo và cách đánh giá</p></div></div>
+      {# [SUA-GIAO-DIEN] 4 thẻ giới thiệu tĩnh (nguồn dữ liệu, làm sạch, mô hình, hệ thống) - sửa chữ trực tiếp ở đây #}
       <div class="info-grid">
         <div class="info-card"><div class="eyebrow">01 · Nguồn dữ liệu</div><strong>Quan trắc vệ tinh &amp; khí hậu</strong>
-          <p>Landsat 8/9, Sentinel-5P, MODIS MAIAC và ERA5-Land; xử lý trên Google Earth Engine, tổng hợp theo tháng trên lưới 1 km.</p></div>
-        <div class="info-card"><div class="eyebrow">02 · Mô hình</div><strong>Dự báo theo khu vực</strong>
-          <p>XGBoost ước lượng phần sai lệch so với khí hậu theo tháng cho từng ô lưới, với tầm dự báo từ 1 đến 4 tháng.</p></div>
-        <div class="info-card"><div class="eyebrow">03 · Đánh giá</div><strong>Kiểm thử nhiều giai đoạn</strong>
-          <p>Đối chiếu trên các giai đoạn 2023, 2024, 2025 và tháng 1–8/2026 với đường cơ sở khí hậu theo tháng.</p></div>
+          <p>Landsat 8/9 (LST, NDVI, NDBI, TVDI, UTFVI), Sentinel-5P (NO₂, CO), MODIS MAIAC (AOD), ERA5-Land (T2M, lượng mưa);
+            xử lý trên Google Earth Engine, tổng hợp theo tháng trên lưới 1.981 ô 1 km.</p></div>
+        <div class="info-card"><div class="eyebrow">02 · Làm sạch</div><strong>Cùng một quy tắc cho mọi tháng</strong>
+          <p>Lọc mây, ghép ảnh 3 tháng khi thiếu &gt; 20%, loại tháng ảnh lỗi, loại ngoại lai &gt; 4×MAD theo ô; ô thiếu lấy giá trị
+            tháng trước (chỉ dùng quá khứ). Tháng mới 2026 xử lý đúng quy tắc của 2020–2025.</p></div>
+        <div class="info-card"><div class="eyebrow">03 · Mô hình</div><strong>XGBoost dự báo phần lệch khí hậu</strong>
+          <p>Huấn luyện 1 lần trên 2020–2025; 10 chỉ số × tầm 1–4 tháng = 40 mô hình. Đánh giá 4 giai đoạn (2023, 2024, 2025,
+            01–08/2026) so với đường cơ sở khí hậu.</p></div>
         <div class="info-card"><div class="eyebrow">04 · Hệ thống</div><strong>Django + PostgreSQL/PostGIS</strong>
           <p id="about-health">Dữ liệu lưu trong PostGIS; Django cung cấp API, trình duyệt hiển thị bằng Leaflet và Chart.js.</p></div>
       </div>
@@ -147,9 +216,26 @@
   </main>
 </div>
 
+<!-- Hộp thoại: xuất CSV cần tài khoản -->
+<div class="modal" id="auth-modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="modal-icon">🔒</div>
+    <h3 id="auth-modal-title">Cần tài khoản để xuất báo cáo CSV</h3>
+    <p>Bạn vẫn xem bản đồ, biểu đồ và dự báo mà không cần đăng nhập. Để tải dữ liệu theo ô (CSV), hãy đăng nhập
+      hoặc đăng ký tài khoản <strong>Người xem</strong> miễn phí.</p>
+    <div class="modal-actions">
+      <a class="btn btn-accent" id="m-signup" href="#">Đăng ký miễn phí</a>
+      <a class="btn" id="m-login" href="#">Đăng nhập</a>
+      <button class="btn btn-ghost" id="m-close" type="button">Để sau</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+{# Thứ tự nạp JS: Leaflet -> Chart.js -> app.js (WebGIS) -> ai-assistant.js (khung chat trợ lý AI) #}
 <script src="{% static 'dashboard/vendor/leaflet.js' %}"></script>
 <script src="{% static 'dashboard/vendor/chart.umd.min.js' %}"></script>
-<script src="{% static 'dashboard/app.js' %}?v=7"></script>
-<script src="{% static 'dashboard/ai-assistant.js' %}?v=7"></script>
+<script src="{% static 'dashboard/app.js' %}?v=13"></script>
+<script src="{% static 'dashboard/ai-assistant.js' %}?v=10"></script>
 </body>
 </html>

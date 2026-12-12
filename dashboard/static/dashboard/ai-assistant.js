@@ -1,3 +1,10 @@
+// ==========================================================================================
+// FILE: dashboard/static/dashboard/ai-assistant.js   -   KHUNG CHAT TRỢ LÝ AI (chạy trên trình duyệt)
+// Tạo nút tròn góc phải + khung chat; gửi câu hỏi tới /api/ai-assistant/ (dashboard/ai_assistant.py).
+// Đọc bộ lọc hiện tại của WebGIS (chỉ số, quận, tháng) qua window._aiAssistantState (xem hookAppState).
+// [SUA-AI] Đổi các câu hỏi gợi ý nhanh: QUICK_PROMPTS. Muốn tắt hẳn trợ lý: xoá dòng <script ... ai-assistant.js>
+// trong dashboard/templates/dashboard/index.html.
+// ==========================================================================================
 // ai-assistant.js  –  Widget Trợ lý AI cho WebGIS TP.HCM
 // Tự động đồng bộ bộ lọc (indicator, district, month, view_mode) từ trạng thái toàn cục S.
 // Gửi POST /api/ai-assistant/ và render Markdown đơn giản trong bubble.
@@ -7,10 +14,41 @@
   // ── Quick prompts ──────────────────────────────────────────────────────────
   const QUICK_PROMPTS = [
     'Tóm tắt hiện trạng và mức cảnh báo tại khu vực đang chọn',
-    'Giải thích nguyên nhân đảo nhiệt / ô nhiễm tại đây',
-    'Dự báo xu hướng 4 tháng cuối năm 2026 và độ tin cậy',
+    // Không ghi tên chỉ số trong câu gợi ý (vd "đảo nhiệt") để trợ lý dùng đúng chỉ số đang chọn trên bộ lọc
+    'Giải thích nguyên nhân của hiện trạng tại khu vực này',
+    // Không ghi cứng tháng/năm: dự báo là cuốn chiếu, khoảng tháng thay đổi theo dữ liệu
+    'Dự báo xu hướng các tháng tới và độ tin cậy',
     'So sánh khu vực này với trung bình toàn TP.HCM',
   ];
+
+  const WELCOME_HTML = `
+        <div class="ai-welcome">
+          <span class="ai-welcome-icon">🛰️</span>
+          <h3>Trợ lý AI WebGIS TP.HCM</h3>
+          <p>Hỏi tôi về dữ liệu môi trường, đảo nhiệt đô thị, ô nhiễm không khí và dự báo XGBoost cho 22 quận/huyện.</p>
+        </div>`;
+
+  // ── Lịch sử hội thoại gửi kèm mỗi câu hỏi ─────────────────────────────────
+  // [SUA-AI] Số tin nhắn gần nhất gửi lên (6 = 3 lượt hỏi-đáp). Backend tự cắt ở HISTORY_MAX_MESSAGES.
+  const HISTORY_LIMIT = 6;
+  let history = [];          // [{role: 'user'|'assistant', content}] cũ -> mới
+  let chatEpoch = 0;         // tăng khi bấm "Cuộc trò chuyện mới" để bỏ câu trả lời đang chờ của cuộc cũ
+
+  function rememberTurn(question, answer) {
+    history.push({ role: 'user', content: question }, { role: 'assistant', content: answer });
+    if (history.length > HISTORY_LIMIT) history = history.slice(-HISTORY_LIMIT);
+  }
+
+  function resetChat() {
+    history = [];
+    chatEpoch++;
+    isLoading = false;
+    removeTyping();
+    const feed = document.getElementById('ai-messages');
+    if (feed) feed.innerHTML = WELCOME_HTML;
+    const sendBtn = document.getElementById('ai-send');
+    if (sendBtn) sendBtn.disabled = false;
+  }
 
   // ── Đơn giản hoá Markdown → HTML (không cần thư viện ngoài) ───────────────
   function renderMd(text) {
@@ -21,42 +59,60 @@
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
 
-    // Bảng Markdown: dòng bắt đầu và kết thúc bằng |
-    s = s.replace(/^(\|.+\|\n)((?:\|[-:| ]+\|\n))((?:\|.+\|\n?)+)/gm, (_, head, _sep, body) => {
-      const thCells = head.slice(1, -2).split('|').map(c => `<th>${c.trim()}</th>`).join('');
-      const rows = body.trim().split('\n').map(row => {
-        const cells = row.slice(1).split('|').map(c => `<td>${c.trim()}</td>`).join('');
-        return `<tr>${cells}</tr>`;
-      }).join('');
-      return `<table><thead><tr>${thCells}</tr></thead><tbody>${rows}</tbody></table>`;
+    s = s.replace(/\r\n?/g, '\n');
+
+    // Tách 1 dòng bảng thành các ô (bỏ dấu | ở đầu và cuối dòng, nếu không sẽ thừa 1 ô rỗng)
+    const splitRow = (row) => row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+
+    // Bảng Markdown: dòng tiêu đề, dòng |---|, rồi các dòng dữ liệu
+    s = s.replace(/^(\|.+\|)[ \t]*\n(\|[-:| \t]+\|)[ \t]*\n((?:\|.+\|[ \t]*(?:\n|$))+)/gm, (_, head, _sep, body) => {
+      const thCells = splitRow(head).map(c => `<th>${c}</th>`).join('');
+      const rows = body.trim().split('\n').map(row =>
+        `<tr>${splitRow(row).map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+      return `<table><thead><tr>${thCells}</tr></thead><tbody>${rows}</tbody></table>\n`;
     });
 
     // Tiêu đề
-    s = s.replace(/^### (.+)$/gm, '<h3>$1</h3>');
-    s = s.replace(/^## (.+)$/gm, '<h3>$1</h3>');
-    s = s.replace(/^# (.+)$/gm, '<h3>$1</h3>');
+    s = s.replace(/^#{1,6} (.+)$/gm, '<h3>$1</h3>');
 
-    // Bold / italic
+    // Trích dẫn "> ..." (đã bị escape thành &gt;)
+    s = s.replace(/^&gt; ?(.*)$/gm, '<blockquote>$1</blockquote>');
+    s = s.replace(/<\/blockquote>\n<blockquote>/g, '<br>');
+
+    // Danh sách: làm TRƯỚC in nghiêng để dấu "* " đầu dòng không bị hiểu là chữ nghiêng.
+    // Cho phép thụt đầu dòng (danh sách con), và chỉ gộp các dòng <li> LIỀN NHAU thành 1 khối.
+    s = s.replace(/^[ \t]*[-*+] (.+)$/gm, '<li data-ul>$1</li>');
+    s = s.replace(/^[ \t]*(\d+)[.)] (.+)$/gm, '<li data-ol="$1">$2</li>');
+    s = s.replace(/(?:<li data-ul>.*<\/li>\n?)+/g, m => `<ul>${m.trim()}</ul>\n`);
+    // Giữ số thứ tự gốc (danh sách số bị ngắt bởi danh sách con vẫn đếm tiếp 2, 3...)
+    s = s.replace(/(?:<li data-ol="\d+">.*<\/li>\n?)+/g,
+      m => `<ol start="${m.match(/data-ol="(\d+)"/)[1]}">${m.trim()}</ol>\n`);
+    s = s.replace(/<li data-(?:ul|ol="\d+")>/g, '<li>');
+
+    // Inline code trước, rồi đậm / nghiêng
+    s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>');
     s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-    s = s.replace(/\*(.+?)\*/g, '<em>$1</em>');
+    s = s.replace(/(^|[^\w*])\*([^*\n]+?)\*(?!\w)/g, '$1<em>$2</em>');
+    s = s.replace(/(^|[^\w])_([^_\n]+?)_(?!\w)/g, '$1<em>$2</em>');
 
-    // Inline code
-    s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
-
-    // Danh sách
-    s = s.replace(/^[-*] (.+)$/gm, '<li>$1</li>');
-    s = s.replace(/(<li>.*<\/li>)+/gs, m => `<ul>${m}</ul>`);
-
-    // Đoạn văn (ngăn cách bởi dòng trống)
-    s = s.replace(/\n{2,}/g, '</p><p>');
-    s = '<p>' + s + '</p>';
-
-    // Dọn dẹp: thẻ p bao quanh thẻ khối
-    s = s.replace(/<p>(<(?:ul|h3|table)[^>]*>)/g, '$1');
-    s = s.replace(/(<\/(?:ul|h3|table)>)<\/p>/g, '$1');
-    s = s.replace(/<p><\/p>/g, '');
-
-    return s;
+    // Ghép kết quả: thẻ khối (bảng, danh sách, tiêu đề, trích dẫn) giữ nguyên;
+    // phần chữ giữa các khối: dòng trống = đoạn mới <p>, xuống dòng đơn = <br>
+    const out = [];
+    const blockRe = /<(ul|ol|h3|table|blockquote)\b[^>]*>[\s\S]*?<\/\1>/g;
+    const pushText = (t) => {
+      t.trim().split(/\n{2,}/).forEach(par => {
+        par = par.trim();
+        if (par) out.push(`<p>${par.replace(/\n/g, '<br>')}</p>`);
+      });
+    };
+    let last = 0, m;
+    while ((m = blockRe.exec(s)) !== null) {
+      pushText(s.slice(last, m.index));
+      out.push(m[0].replace(/\n/g, ''));
+      last = m.index + m[0].length;
+    }
+    pushText(s.slice(last));
+    return out.join('');
   }
 
   // ── Tạo HTML widget ────────────────────────────────────────────────────────
@@ -102,18 +158,13 @@
           <option value="expert">🚀 Chuyên gia Nội bộ (&lt;0.05s)</option>
           <option value="llm">☁️ Cloud AI (Gemini/Groq)</option>
         </select>
+        <button id="ai-panel-reset" aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới (xóa lịch sử)">↺</button>
         <button id="ai-panel-close" aria-label="Đóng">✕</button>
       </div>
 
       <div id="ai-context-bar" aria-live="polite"></div>
 
-      <div id="ai-messages" role="log" aria-label="Lịch sử hội thoại">
-        <div class="ai-welcome">
-          <span class="ai-welcome-icon">🛰️</span>
-          <h3>Trợ lý AI WebGIS TP.HCM</h3>
-          <p>Hỏi tôi về dữ liệu môi trường, đảo nhiệt đô thị, ô nhiễm không khí và dự báo XGBoost cho 22 quận/huyện.</p>
-        </div>
-      </div>
+      <div id="ai-messages" role="log" aria-label="Lịch sử hội thoại">${WELCOME_HTML}</div>
 
       <!-- Hộp gợi ý câu hỏi (có nút ẩn / hiện rõ ràng) -->
       <div id="ai-quick-container" class="is-expanded">
@@ -146,7 +197,9 @@
 
   // ── Nhãn ngữ cảnh (đồng bộ với bộ lọc) ───────────────────────────────────
   function getFilterState() {
-    // Đọc từ biến toàn cục S của app.js
+    // Đọc lại bộ lọc NGAY LÚC NÀY từ giao diện. Không dùng bản lưu cũ, vì app.js đổi quận (bấm bản đồ)
+    // hay đổi tháng (nút phát) bằng code, không phát sự kiện change -> bản lưu có thể chậm tới 3 giây.
+    if (typeof readStateFromDOM === 'function') readStateFromDOM();
     const S = window._aiAssistantState || {};
     return {
       indicator: S.ind || null,
@@ -266,7 +319,9 @@
       current_month: f.month || '',
       view_mode: f.view_mode,
       engine: engineSel ? engineSel.value : 'auto',
+      history: history.slice(),          // các lượt TRƯỚC câu hỏi này
     };
+    const epoch = chatEpoch;
 
     try {
       const resp = await fetch('/api/ai-assistant/', {
@@ -275,6 +330,7 @@
         body: JSON.stringify(payload),
       });
 
+      if (epoch !== chatEpoch) return;   // người dùng đã bắt đầu cuộc trò chuyện mới
       removeTyping();
 
       let data;
@@ -285,6 +341,7 @@
       } else if (data.answer) {
         const html = renderMd(data.answer);
         appendMsg('bot', html, true);
+        rememberTurn(text, data.answer);   // chỉ lưu lượt trả lời thành công
         // Badge thông báo khi panel đóng
         if (!panelOpen) {
           unreadCount++;
@@ -298,10 +355,11 @@
         appendError('Không nhận được phản hồi từ AI.');
       }
     } catch (err) {
+      if (epoch !== chatEpoch) return;
       removeTyping();
       appendError('Lỗi kết nối: ' + err.message);
     } finally {
-      isLoading = false;
+      if (epoch === chatEpoch) isLoading = false;
       if (sendBtn) sendBtn.disabled = false;
       if (input) input.focus();
     }
@@ -364,6 +422,8 @@
 
     if (fab) fab.addEventListener('click', () => panelOpen ? closePanel() : openPanel());
     if (closeBtn) closeBtn.addEventListener('click', closePanel);
+    const resetBtn = document.getElementById('ai-panel-reset');
+    if (resetBtn) resetBtn.addEventListener('click', resetChat);
     if (backdrop) backdrop.addEventListener('click', closePanel);
 
     if (input) {
@@ -453,27 +513,31 @@
   // app.js dùng biến S (trong closure), ta tạo một proxy toàn cục để đọc.
   // Cách tiếp cận: sau khi app.js khởi tạo xong, patch các hàm selectDistrict và refresh
   // để cập nhật window._aiAssistantState.
+  // Đọc bộ lọc hiện tại từ các ô điều khiển trên giao diện
+  function readStateFromDOM() {
+    const indEl = document.getElementById('sel-indicator');
+    const distEl = document.getElementById('sel-district');
+    const monthEl = document.getElementById('month-value');
+    const modeEl = document.querySelector('input[name="mode"]:checked');
+
+    const distVal = distEl ? distEl.value : 'all';
+    const distId = distVal === 'all' ? NaN : parseInt(distVal, 10);
+    const distName = distEl && distEl.selectedOptions[0]
+      ? distEl.selectedOptions[0].textContent
+      : 'Toàn thành phố';
+    const monthTxt = monthEl ? monthEl.textContent.trim() : '';
+
+    window._aiAssistantState = {
+      ind: indEl && indEl.value ? indEl.value : null,
+      district: Number.isNaN(distId) ? null : distId,      // 0 vẫn là mã hợp lệ, không dùng "|| null"
+      _districtName: distName,
+      month: /^\d{4}-\d{2}$/.test(monthTxt) ? monthTxt : null,
+      mode: modeEl ? modeEl.value : 'history',
+    };
+  }
+
   function hookAppState() {
-    // Đọc giá trị từ DOM (fallback an toàn)
-    function readFromDOM() {
-      const indEl = document.getElementById('sel-indicator');
-      const distEl = document.getElementById('sel-district');
-      const monthEl = document.getElementById('month-value');
-      const modeEl = document.querySelector('input[name="mode"]:checked');
-
-      const distVal = distEl ? distEl.value : 'all';
-      const distName = distEl && distEl.selectedOptions[0]
-        ? distEl.selectedOptions[0].textContent
-        : 'Toàn thành phố';
-
-      window._aiAssistantState = {
-        ind: indEl ? indEl.value : null,
-        district: distVal === 'all' ? null : parseInt(distVal, 10) || null,
-        _districtName: distName,
-        month: monthEl ? monthEl.textContent.trim() : null,
-        mode: modeEl ? modeEl.value : 'history',
-      };
-    }
+    const readFromDOM = readStateFromDOM;
 
     // Lắng nghe thay đổi từ sidebar controls
     function attachListeners() {

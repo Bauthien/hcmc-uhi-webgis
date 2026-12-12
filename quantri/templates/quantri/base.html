@@ -1,0 +1,69 @@
+{% load static %}<!doctype html>
+{# FILE: quantri/templates/quantri/base.html #}
+{# KHUNG CHUNG trang quản trị (menu trái, thanh trên). Các trang khác 'extends' file này. #}
+{# [SUA-GIAO-DIEN] Thêm/bớt mục menu trái: sửa danh sách liên kết trong file này. #}
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Quản trị{% endblock %} · {{ brand.name }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Montserrat:ital,wght@0,700;0,800;1,800;1,900&display=swap">
+  <link rel="icon" type="image/png" href="{{ brand.logo_url }}">
+  {% block head %}{% endblock %}
+  <link rel="stylesheet" href="{% static 'quantri/quantri.css' %}?v=15">
+</head>
+<body class="{% if is_admin_user %}has-side{% else %}no-side{% endif %} {% block body_class %}{% endblock %}">
+{% block before %}{% endblock %}
+{% if is_admin_user %}
+<!-- ===== Thanh menu trái (chỉ Quản trị viên) ===== -->
+<aside class="side" id="side">
+  <a class="side-brand" href="{% url 'quantri:dashboard' %}">
+    <span class="brand-logo"><img src="{{ brand.logo_url }}" alt="Logo"></span>
+    <span class="side-brand-text"><span class="brand-name">{{ brand.name }}</span><small>Trang quản trị</small></span></a>
+  <nav class="side-nav">
+    <div class="side-group">Dữ liệu &amp; dự báo</div>
+    <a href="{% url 'quantri:dashboard' %}" class="{% if nav == 'dashboard' %}active{% endif %}">
+      <span class="ic">{% include 'quantri/_icon.html' with name='dashboard' %}</span><span><b>Tổng quan &amp; cập nhật</b><small>Lấy tháng mới, theo dõi</small></span></a>
+    <a href="{% url 'quantri:forecast' %}" class="{% if nav == 'forecast' %}active{% endif %}">
+      <span class="ic">{% include 'quantri/_icon.html' with name='forecast' %}</span><span><b>Dự báo theo yêu cầu</b><small>Dự báo đến tháng nào</small></span></a>
+    <a href="{% url 'quantri:upload' %}" class="{% if nav == 'upload' %}active{% endif %}">
+      <span class="ic">{% include 'quantri/_icon.html' with name='upload' %}</span><span><b>Nhập dữ liệu CSV</b><small>Đường dự phòng thủ công</small></span></a>
+    <div class="side-group">Hệ thống</div>
+    <a href="{% url 'quantri:indicators' %}" class="{% if nav == 'indicators' %}active{% endif %}">
+      <span class="ic">{% include 'quantri/_icon.html' with name='layers' %}</span><span><b>Chỉ số hiển thị</b><small>Gắn / gỡ lớp trên WebGIS</small></span></a>
+    <a href="{% url 'quantri:users' %}" class="{% if nav == 'users' %}active{% endif %}">
+      <span class="ic">{% include 'quantri/_icon.html' with name='users' %}</span><span><b>Tài khoản</b><small>Vai trò, khóa, mật khẩu</small></span></a>
+    <a href="{% url 'quantri:settings' %}" class="{% if nav == 'settings' %}active{% endif %}">
+      <span class="ic">{% include 'quantri/_icon.html' with name='settings' %}</span><span><b>Cài đặt</b><small>Hồ sơ, tên &amp; logo web</small></span></a>
+  </nav>
+  <div class="side-foot">
+    <a class="side-link" href="{% url 'index' %}">{% include 'quantri/_icon.html' with name='map' %}<span>Về bản đồ WebGIS</span></a>
+    <a class="side-user" href="{% url 'quantri:settings' %}" title="Mở cài đặt hồ sơ">
+      {% if my_avatar %}<img class="avatar" src="{{ my_avatar }}" alt="">{% else %}<span class="avatar">{{ user.username|slice:":1"|upper }}</span>{% endif %}
+      <span><b>{{ user.get_full_name|default:user.username }}</b><small>{{ user_role }}</small></span></a>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+      <button class="side-link danger">{% include 'quantri/_icon.html' with name='logout' %}<span>Đăng xuất</span></button></form>
+  </div>
+</aside>
+<button class="side-toggle" onclick="document.getElementById('side').classList.toggle('open')" aria-label="Menu">☰</button>
+{% else %}
+<header class="topbar">
+  <a class="brand" href="{% url 'index' %}"><img class="brand-mini" src="{{ brand.logo_url }}" alt="">
+    <span class="brand-name">{{ brand.name }}</span></a>
+  <div class="who">
+    <a class="btn small" href="{% url 'index' %}">← WebGIS</a>
+    {% if user.is_authenticated %}
+    <span>{{ user.get_full_name|default:user.username }} · {{ user_role }}</span>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn small">Đăng xuất</button></form>
+    {% endif %}
+  </div>
+</header>
+{% endif %}
+<main class="wrap">
+  {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+{% block scripts %}{% endblock %}
+</body>
+</html>

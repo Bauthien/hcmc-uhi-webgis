@@ -1,3 +1,4 @@
+# FILE: colab/cell22b_weather.py - code chạy trên Google Colab (KHÔNG chạy trên máy chủ web)
 # ===== CELL 22b: DỰ BÁO NHIỆT ĐỘ KHÔNG KHÍ (T2M) VÀ LƯỢNG MƯA (PRECIP) =====
 # Cùng quy trình với Cell 22 (dự báo phần lệch so với khí hậu, XGBoost, dự báo trước 1-4 tháng),
 # thêm đánh giá 4 giai đoạn như Cell 17. Không ghi đè file kết quả cũ của 7 chỉ số.

@@ -1,0 +1,89 @@
+{% extends 'quantri/base.html' %}
+{# FILE: quantri/templates/quantri/settings.html #}
+{# Trang CÀI ĐẶT /manage/settings/ (view: quantri/caidat.py settings_page) #}
+{% load static %}
+{% block title %}Cài đặt{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Cài đặt</h1>
+    <p class="sub">Đổi thông tin cá nhân, mật khẩu, và tên / logo hiển thị của trang web. Không ảnh hưởng dữ liệu hay chỉ số.</p>
+  </div>
+</div>
+
+<div class="row">
+  <!-- ===== Hồ sơ của tôi ===== -->
+  <form class="card" method="post" enctype="multipart/form-data">{% csrf_token %}
+    <input type="hidden" name="action" value="profile">
+    <div class="card-head"><h2><span class="h-ic">{% include 'quantri/_icon.html' with name='user' %}</span> Hồ sơ của tôi</h2><p>Hiện ở menu trái và trên WebGIS</p></div>
+    <div class="media-edit">
+      <div class="preview round" id="avatar-preview">
+        {% if my_avatar %}<img src="{{ my_avatar }}" alt="">{% else %}<span>{{ user.username|slice:":1"|upper }}</span>{% endif %}
+      </div>
+      <div>
+        <label class="file-btn">{% include 'quantri/_icon.html' with name='image' %} Chọn ảnh đại diện
+          <input type="file" name="avatar" accept="image/png,image/jpeg,image/webp" data-preview="avatar-preview" hidden></label>
+        <p class="help">PNG, JPG hoặc WEBP, tối đa 4 MB. Ảnh được cắt vuông ở giữa.</p>
+        {% if my_avatar %}<label class="switch" style="margin-top:6px"><input type="checkbox" name="remove_avatar" value="1"> Xóa ảnh, dùng chữ cái đầu</label>{% endif %}
+      </div>
+    </div>
+    <label class="f" for="fn">Họ tên hiển thị</label>
+    <input type="text" id="fn" name="full_name" value="{{ user.first_name }}" placeholder="{{ user.username }}" class="w-full">
+    <label class="f" for="em">Email</label>
+    <input type="text" id="em" name="email" value="{{ user.email }}" class="w-full">
+    <p class="help">Tên đăng nhập: <b>{{ user.username }}</b> (không đổi được) · Vai trò: <b>{{ user_role }}</b></p>
+    <div class="form-foot"><button class="btn primary">Lưu hồ sơ</button></div>
+  </form>
+
+  <!-- ===== Giao diện trang web ===== -->
+  <form class="card" method="post" enctype="multipart/form-data">{% csrf_token %}
+    <input type="hidden" name="action" value="site">
+    <div class="card-head"><h2><span class="h-ic">{% include 'quantri/_icon.html' with name='map' %}</span> Giao diện trang web</h2><p>Tên, dòng mô tả và logo</p></div>
+    <div class="media-edit">
+      <div class="preview" id="logo-preview"><img src="{{ brand.logo_url }}" alt=""></div>
+      <div>
+        <label class="file-btn">{% include 'quantri/_icon.html' with name='image' %} Chọn logo mới
+          <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" data-preview="logo-preview" hidden></label>
+        <p class="help">Nên dùng PNG nền trong suốt, hình gần vuông. Logo hiện ở thanh bên WebGIS, trang quản trị, đăng nhập, 404 và tab trình duyệt.</p>
+        {% if brand.custom_logo %}<label class="switch" style="margin-top:6px"><input type="checkbox" name="reset_logo" value="1"> Khôi phục logo mặc định</label>{% endif %}
+      </div>
+    </div>
+    <label class="f" for="sn">Tên trang web</label>
+    <input type="text" id="sn" name="site_name" value="{{ brand.name }}" maxlength="60" required class="w-full">
+    <label class="f" for="tg">Dòng mô tả (dưới tên, trên WebGIS)</label>
+    <input type="text" id="tg" name="tagline" value="{{ brand.tagline }}" maxlength="90" class="w-full">
+    <div class="brand-preview">
+      <span class="muted">Xem trước:</span>
+      <span class="bp"><img src="{{ brand.logo_url }}" alt="" id="bp-logo"><span><b class="brand-name" id="bp-name">{{ brand.name }}</b><small id="bp-tag">{{ brand.tagline }}</small></span></span>
+    </div>
+    <div class="form-foot"><button class="btn primary">Lưu giao diện</button></div>
+  </form>
+</div>
+
+<!-- ===== Đổi mật khẩu ===== -->
+<form class="card narrow" method="post">{% csrf_token %}
+  <input type="hidden" name="action" value="password">
+  <div class="card-head"><h2><span class="h-ic">{% include 'quantri/_icon.html' with name='lock' %}</span> Đổi mật khẩu</h2><p>Đổi xong vẫn giữ đăng nhập</p></div>
+  <div class="grid3">
+    <div><label class="f" for="p0">Mật khẩu hiện tại</label><input type="password" id="p0" name="old_password" required autocomplete="current-password" class="w-full"></div>
+    <div><label class="f" for="p1">Mật khẩu mới</label><input type="password" id="p1" name="new_password1" required autocomplete="new-password" class="w-full"></div>
+    <div><label class="f" for="p2">Nhập lại mật khẩu mới</label><input type="password" id="p2" name="new_password2" required autocomplete="new-password" class="w-full"></div>
+  </div>
+  <p class="help">Ít nhất 8 ký tự, không quá phổ biến, không toàn số.</p>
+  <div class="form-foot"><button class="btn primary">Đổi mật khẩu</button></div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+// Xem trước ảnh ngay khi chọn file (chưa lưu)
+document.querySelectorAll('input[type=file][data-preview]').forEach((inp) => inp.addEventListener('change', () => {
+  const f = inp.files[0]; if (!f) return;
+  const url = URL.createObjectURL(f), box = document.getElementById(inp.dataset.preview);
+  box.innerHTML = '<img src="' + url + '" alt="">';
+  if (inp.name === 'logo') document.getElementById('bp-logo').src = url;
+}));
+const sn = document.getElementById('sn'), tg = document.getElementById('tg');
+sn.addEventListener('input', () => { document.getElementById('bp-name').textContent = sn.value || '…'; });
+tg.addEventListener('input', () => { document.getElementById('bp-tag').textContent = tg.value; });
+</script>
+{% endblock %}

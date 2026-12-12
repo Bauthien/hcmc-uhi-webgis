@@ -1,4 +1,6 @@
 #!/usr/bin/env python
+# FILE: manage.py - điểm chạy mọi lệnh Django: python manage.py runserver / migrate / update_data ...
+# Không cần sửa file này.
 """Django's command-line utility for administrative tasks."""
 import os
 import sys

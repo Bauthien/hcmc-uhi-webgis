@@ -1,0 +1,28 @@
+{% extends 'quantri/base.html' %}
+{# FILE: quantri/templates/registration/login.html #}
+{# Trang ĐĂNG NHẬP /dang-nhap/ (dùng LoginView có sẵn của Django, khai báo ở webgis/urls.py) #}
+{% load static %}
+{% block head %}<link rel="stylesheet" href="{% static 'dashboard/vendor/leaflet.css' %}">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap">{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block before %}{% include 'registration/_bg_map.html' %}{% endblock %}
+{% block title %}Đăng nhập{% endblock %}
+{% block content %}
+<form class="card login-box auth-card" method="post">{% csrf_token %}
+  <img class="auth-logo" src="{% if brand.custom_logo %}{{ brand.logo_url }}{% else %}{% static 'branding/logo-full.png' %}{% endif %}" alt="Logo WebGIS môi trường">
+  <div class="auth-badge">WebGIS · TP.HCM</div>
+  <h1 class="script-title">Đăng nhập</h1>
+  {% if form.errors %}<div class="msg error">Sai tên đăng nhập hoặc mật khẩu (tài khoản có thể đã bị khóa).</div>{% endif %}
+  <label class="f" for="id_username">Tên đăng nhập</label>
+  <input type="text" name="username" id="id_username" autofocus required autocomplete="username">
+  <label class="f" for="id_password">Mật khẩu</label>
+  <input type="password" name="password" id="id_password" required autocomplete="current-password">
+  <input type="hidden" name="next" value="{{ next }}">
+  <button class="auth-submit"><span class="ic">➜</span> Đăng nhập</button>
+  <div class="auth-divider"><span>hoặc</span></div>
+  <div class="auth-actions">
+    <a class="auth-alt" href="{% url 'signup' %}{% if next %}?next={{ next|urlencode }}{% endif %}"><span class="ic">✦</span><span><b>Tạo tài khoản</b><small>Miễn phí, để xuất CSV</small></span></a>
+    <a class="auth-alt" href="{% url 'index' %}"><span class="ic">🗺</span><span><b>Về WebGIS</b><small>Xem bản đồ ngay</small></span></a>
+  </div>
+</form>
+{% endblock %}

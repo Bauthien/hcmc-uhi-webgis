@@ -1,3 +1,4 @@
+# FILE: dashboard/admin.py - đăng ký bảng vào /admin/ của Django (chỉ xem, mặc định /admin/ đang tắt)
 # Django Admin chỉ để xem nhanh (dữ liệu được nạp lại bằng load_to_postgres.py).
 # Các bảng khóa ghép (observation, forecast, ...) chưa được Django Admin 5.2 hỗ trợ; xem chúng bằng pgAdmin.
 from django.contrib import admin

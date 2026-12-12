@@ -1,3 +1,8 @@
+# ==========================================================================================
+# FILE: postgres/load_to_postgres.py   -   NẠP TOÀN BỘ dữ liệu ban đầu (dashboard_data/) vào PostgreSQL
+# Chạy 1 lần khi khởi tạo (scripts/khoi_tao_csdl.bat gọi file này). XÓA và nạp lại các bảng.
+# Các tháng mới về sau KHÔNG dùng file này mà dùng: python manage.py update_data
+# ==========================================================================================
 # load_to_postgres.py - nạp dashboard_data vào PostgreSQL/PostGIS
 # Cách dùng (PowerShell):
 #   python load_to_postgres.py --db env_hcm --user postgres --password MAT_KHAU --data dashboard_data
@@ -17,9 +22,10 @@ WD = a.weather or os.path.join(a.data, 'weather')
 HAS_WEATHER = os.path.exists(os.path.join(WD, 'weather_history.csv.gz'))
 
 
+# Nhãn độ tin cậy dự báo theo % chênh RMSE so với khí hậu
 def reliability_label(ind, pct):
     """Quy tắc nhãn như Cell 24: chỉ NDVI, UTFVI, AOD được coi là cải thiện; chỉ số khác tối đa 'Tương đương'."""
-    can = ind in ('NDVI', 'UTFVI', 'AOD')
+    can = ind in ('NDVI', 'UTFVI', 'AOD', 'NDBI')
     if can and pct <= -5:
         return 'Cải thiện so với khí hậu'
     if can and pct <= -2:
@@ -30,6 +36,7 @@ def reliability_label(ind, pct):
 
 DX, DY = 0.00457, 0.00452          # nửa cạnh ô 1 km tính theo độ kinh và vĩ (vĩ độ khoảng 10,8 độ)
 
+# copy_df(): ghi nhanh DataFrame vào bảng bằng lệnh COPY
 def copy_df(cur, df, table, cols):
     buf = io.StringIO()
     df[cols].to_csv(buf, index=False, header=False, na_rep='')
@@ -82,7 +89,7 @@ if HAS_WEATHER:   # nhiệt độ không khí và lượng mưa ERA5-Land (Cell 
     h = h.merge(w, on=['cell_id', 'obs_month'], how='left')
 else:
     h['t2m'] = h['precip'] = None
-copy_df(cur, h, 'observation', ['cell_id', 'obs_month', 'lst', 'ndvi', 'tvdi', 'utfvi', 'utfvi_class', 'no2', 'co', 'aod',
+copy_df(cur, h, 'observation', ['cell_id', 'obs_month', 'lst', 'ndvi', 'ndbi', 'tvdi', 'utfvi', 'utfvi_class', 'no2', 'co', 'aod',
                                 't2m', 'precip', 'observed'])
 print('  observation:', len(h), '(có T2M, PRECIP)' if HAS_WEATHER else '(chưa có T2M, PRECIP)')
 

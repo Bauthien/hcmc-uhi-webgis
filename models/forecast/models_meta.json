@@ -1,0 +1,241 @@
+{
+ "UTFVI": {
+  "1": {
+   "trees": 88,
+   "train_rows": 104118
+  },
+  "2": {
+   "trees": 4,
+   "train_rows": 104118
+  },
+  "3": {
+   "trees": 54,
+   "train_rows": 104118
+  },
+  "4": {
+   "trees": 79,
+   "train_rows": 104118
+  }
+ },
+ "_info": {
+  "train_end": "2025-12",
+  "xgboost": "3.4.1",
+  "features": [
+   "LST_lag1",
+   "LST_lag12",
+   "LST_roll3",
+   "NDVI_lag1",
+   "NDVI_lag12",
+   "NDVI_roll3",
+   "NDBI_lag1",
+   "NDBI_lag12",
+   "NDBI_roll3",
+   "TVDI_lag1",
+   "TVDI_lag12",
+   "TVDI_roll3",
+   "UTFVI_lag1",
+   "UTFVI_lag12",
+   "UTFVI_roll3",
+   "NO2_lag1",
+   "NO2_lag12",
+   "NO2_roll3",
+   "CO_lag1",
+   "CO_lag12",
+   "CO_roll3",
+   "AOD_lag1",
+   "AOD_lag12",
+   "AOD_roll3",
+   "AER_AI_lag1",
+   "AER_AI_lag12",
+   "AER_AI_roll3",
+   "T2M_lag1",
+   "T2M_lag12",
+   "T2M_roll3",
+   "RH_lag1",
+   "RH_lag12",
+   "RH_roll3",
+   "PRECIP_lag1",
+   "PRECIP_lag12",
+   "PRECIP_roll3",
+   "WIND_lag1",
+   "WIND_lag12",
+   "WIND_roll3",
+   "LST_nb_lag1",
+   "NDVI_nb_lag1",
+   "NDBI_nb_lag1",
+   "lon",
+   "lat",
+   "m_sin",
+   "m_cos",
+   "LST_cellmean",
+   "NDVI_cellmean",
+   "NDBI_cellmean",
+   "clim",
+   "anom1",
+   "anom3"
+  ],
+  "trained_at": "2026-11-20 09:41"
+ },
+ "TVDI": {
+  "1": {
+   "trees": 18,
+   "train_rows": 104118
+  },
+  "2": {
+   "trees": 4,
+   "train_rows": 104118
+  },
+  "3": {
+   "trees": 1,
+   "train_rows": 104118
+  },
+  "4": {
+   "trees": 1,
+   "train_rows": 104118
+  }
+ },
+ "NDVI": {
+  "1": {
+   "trees": 176,
+   "train_rows": 104118
+  },
+  "2": {
+   "trees": 494,
+   "train_rows": 104118
+  },
+  "3": {
+   "trees": 298,
+   "train_rows": 104118
+  },
+  "4": {
+   "trees": 389,
+   "train_rows": 104118
+  }
+ },
+ "LST": {
+  "1": {
+   "trees": 270,
+   "train_rows": 104118
+  },
+  "2": {
+   "trees": 3,
+   "train_rows": 104118
+  },
+  "3": {
+   "trees": 1,
+   "train_rows": 104118
+  },
+  "4": {
+   "trees": 2,
+   "train_rows": 104118
+  }
+ },
+ "NO2": {
+  "1": {
+   "trees": 131,
+   "train_rows": 118860
+  },
+  "2": {
+   "trees": 9,
+   "train_rows": 118860
+  },
+  "3": {
+   "trees": 1,
+   "train_rows": 118860
+  },
+  "4": {
+   "trees": 1,
+   "train_rows": 118860
+  }
+ },
+ "CO": {
+  "1": {
+   "trees": 23,
+   "train_rows": 118860
+  },
+  "2": {
+   "trees": 12,
+   "train_rows": 118860
+  },
+  "3": {
+   "trees": 30,
+   "train_rows": 118860
+  },
+  "4": {
+   "trees": 101,
+   "train_rows": 118860
+  }
+ },
+ "AOD": {
+  "1": {
+   "trees": 18,
+   "train_rows": 118860
+  },
+  "2": {
+   "trees": 57,
+   "train_rows": 118860
+  },
+  "3": {
+   "trees": 201,
+   "train_rows": 118860
+  },
+  "4": {
+   "trees": 332,
+   "train_rows": 118860
+  }
+ },
+ "NDBI": {
+  "1": {
+   "trees": 33,
+   "train_rows": 104118
+  },
+  "2": {
+   "trees": 1,
+   "train_rows": 104118
+  },
+  "3": {
+   "trees": 1,
+   "train_rows": 104118
+  },
+  "4": {
+   "trees": 1,
+   "train_rows": 104118
+  }
+ },
+ "T2M": {
+  "1": {
+   "trees": 2,
+   "train_rows": 118860
+  },
+  "2": {
+   "trees": 41,
+   "train_rows": 118860
+  },
+  "3": {
+   "trees": 380,
+   "train_rows": 118860
+  },
+  "4": {
+   "trees": 25,
+   "train_rows": 118860
+  }
+ },
+ "PRECIP": {
+  "1": {
+   "trees": 303,
+   "train_rows": 118860
+  },
+  "2": {
+   "trees": 1,
+   "train_rows": 118860
+  },
+  "3": {
+   "trees": 1,
+   "train_rows": 118860
+  },
+  "4": {
+   "trees": 13,
+   "train_rows": 118860
+  }
+ }
+}

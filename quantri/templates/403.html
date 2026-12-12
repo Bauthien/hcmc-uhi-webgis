@@ -1,0 +1,11 @@
+{% extends 'quantri/base.html' %}
+{# FILE: quantri/templates/403.html #}
+{# Trang báo KHÔNG CÓ QUYỀN (người xem cố vào /manage/) #}
+{% block title %}Không có quyền{% endblock %}
+{% block content %}
+<div class="card login-box">
+  <h1>Không có quyền truy cập</h1>
+  <p class="sub">Trang này chỉ dành cho <strong>Quản trị viên</strong>. Tài khoản "Người xem" chỉ xem được WebGIS.</p>
+  <a class="btn primary" href="{% url 'index' %}">← Về WebGIS</a>
+</div>
+{% endblock %}

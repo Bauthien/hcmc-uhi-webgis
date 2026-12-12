@@ -1,0 +1,91 @@
+{% extends 'quantri/base.html' %}
+{# FILE: quantri/templates/quantri/forecast.html #}
+{# Trang DỰ BÁO THEO YÊU CẦU /manage/forecast/ (view: quantri/views.py forecast) #}
+{% block title %}Dự báo theo yêu cầu{% endblock %}
+{% block content %}
+<h1>Dự báo theo yêu cầu</h1>
+<p class="sub">Chọn dự báo đến tháng nào và cho chỉ số nào, hệ thống tự tính và đưa lên WebGIS (bản đồ, biểu đồ, bảng).
+  Mốc đã chọn được <strong>ghi nhớ</strong>: mỗi lần có tháng dữ liệu mới, hệ thống tự dự báo lại đến đúng mốc này.</p>
+
+<div class="card explain">
+  <h2>Cơ chế dự báo cuốn chiếu</h2>
+  <div class="timeline">
+    <div class="tl-seg tl-train"><b>01/2020 – 12/2025</b><span>Lịch sử cố định · huấn luyện mô hình</span></div>
+    <div class="tl-seg tl-obs"><b>01/2026 – {{ last|date:"m/Y" }}</b><span>Dữ liệu thật admin cập nhật thêm</span></div>
+    <div class="tl-seg tl-xgb"><b>+1 … +{{ horizons|last }} tháng</b><span>XGBoost (đã kiểm định)</span></div>
+    <div class="tl-seg tl-clim"><b>+5 tháng → mốc chọn</b><span>Khí hậu · độ tin cậy thấp</span></div>
+  </div>
+  <ol class="steps">
+    <li>Mô hình học từ 2020–2025 (40 mô hình: 10 chỉ số × tầm 1–4 tháng), huấn luyện 1 lần.</li>
+    <li>Đặc trưng (giá trị tháng trước, cùng kỳ năm trước, trung bình 3 tháng, ô lân cận…) lấy từ dữ liệu <strong>mới nhất</strong>
+      trong CSDL → dự báo 1–4 tháng tới.</li>
+    <li>Xa hơn 4 tháng: dùng trung bình cùng tháng 2020–2025 (đường cơ sở khí hậu), ghi rõ "độ tin cậy thấp".</li>
+    <li>Khi tháng đó có số thật: số thật thay dự báo, dự báo cũ được đối chiếu vào tab <em>Kiểm định</em>, rồi dự báo lại từ tháng mới.</li>
+  </ol>
+</div>
+
+<form class="card" method="post">{% csrf_token %}
+  <h2>Chạy dự báo</h2>
+  <div class="row">
+    <div>
+      <label class="f" for="until">Dự báo đến tháng (tháng kết thúc)</label>
+      <input type="month" id="until" name="until" value="{{ until }}" min="{{ min_end }}" max="{{ max_end }}" required
+             data-first="{{ first|date:'Y-m' }}" data-cur="{{ cur_end|date:'Y-m' }}">
+      <p class="fc-span" id="fc-span"></p>
+      <p class="help">Dự báo <b>luôn bắt đầu từ {{ first|date:"m/Y" }}</b> (ngay sau dữ liệu thật {{ last|date:"m/Y" }}), nên
+        {{ first|date:"m/Y" }} – {{ min_end_d|date:"m/Y" }} lúc nào cũng có sẵn. Ô này chỉ chọn <b>tháng cuối</b>:
+        sớm nhất {{ min_end_d|date:"m/Y" }} (đủ 4 tháng XGBoost), xa nhất {{ max_end_d|date:"m/Y" }}.</p>
+    </div>
+    <div>
+      <span class="f">Chỉ số được dự báo</span>
+      <div class="check-grid">
+        {% for t, name in targets %}<label class="switch"><input type="checkbox" name="targets" value="{{ t }}" {% if t in chosen %}checked{% endif %}> <span><b>{{ t }}</b> · {{ name }}</span></label>{% endfor %}
+      </div>
+      <p class="help"><a href="#" onclick="document.querySelectorAll('input[name=targets]').forEach(c=>c.checked=!c.checked);return false">Đảo chọn</a></p>
+      <p class="fc-note" id="fc-note" hidden></p>
+    </div>
+  </div>
+  <div class="actions" style="margin-top:8px">
+    <button class="btn primary" {% if job %}disabled title="Đang có tác vụ chạy"{% endif %}>▶ Chạy dự báo</button>
+    <span class="muted">Khoảng 25 giây cho 10 chỉ số.</span>
+  </div>
+</form>
+
+<div class="card">
+  <h2>Dự báo hiện hành trên WebGIS</h2>
+  <div class="table-shell"><table>
+    <tr><th>Chỉ số</th><th>Từ tháng</th><th>Đến tháng</th><th>Lập từ dữ liệu đến</th><th>Tháng XGBoost</th><th>Tháng khí hậu</th></tr>
+    {% for s in summary %}<tr><td><strong>{{ s.indicator }}</strong> <span class="muted">{{ s.name }}</span></td>
+      <td>{{ s.a|date:"m/Y" }}</td><td>{{ s.b|date:"m/Y" }}</td><td>{{ s.issued|date:"m/Y" }}</td>
+      <td><span class="pill info">{{ s.n_xgb }}</span></td><td><span class="pill neutral">{{ s.n_clim }}</span></td></tr>
+    {% empty %}<tr><td colspan="6" class="muted">Chưa có dự báo</td></tr>{% endfor %}
+  </table></div>
+  <p class="help">T2M và lượng mưa (ERA5-Land) phát hành trễ nên có thể được dự báo từ sớm hơn 1 tháng so với các chỉ số khác.</p>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {   // dòng xem trước: sẽ dự báo từ tháng nào đến tháng nào, bao nhiêu tháng
+  const inp = document.getElementById('until'), out = document.getElementById('fc-span');
+  const f = (v) => v.slice(5) + '/' + v.slice(0, 4);
+  const upd = () => {
+    if (!inp.value) { out.textContent = ''; return; }
+    const [y1, m1] = inp.dataset.first.split('-').map(Number), [y2, m2] = inp.value.split('-').map(Number);
+    const n = (y2 - y1) * 12 + (m2 - m1) + 1;
+    out.innerHTML = '→ Sẽ dự báo <b>' + f(inp.dataset.first) + ' – ' + f(inp.value) + '</b> (' + n + ' tháng: ' +
+      Math.min(n, 4) + ' tháng XGBoost' + (n > 4 ? ', ' + (n - 4) + ' tháng khí hậu' : '') + ')';
+  };
+  // Chỉ số không tích -> không có dự báo trên WebGIS: báo trước cho admin
+  const note = document.getElementById('fc-note');
+  const warn = () => {
+    const off = [...document.querySelectorAll('input[name=targets]')].filter((c) => !c.checked).map((c) => c.value);
+    note.hidden = !off.length;
+    note.innerHTML = '<b>' + off.length + ' chỉ số không tích (' + off.join(', ') + ')</b> sẽ không có dự báo trên WebGIS ' +
+      '(vẫn xem lịch sử bình thường). Lựa chọn được ghi nhớ: khi nạp tháng mới cũng chỉ dự báo lại các chỉ số đã tích.';
+  };
+  inp.addEventListener('input', () => { upd(); warn(); });
+  document.querySelectorAll('input[name=targets]').forEach((c) => c.addEventListener('change', warn));
+  upd(); warn();
+})();
+</script>
+{% endblock %}

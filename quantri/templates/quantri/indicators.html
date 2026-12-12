@@ -1,0 +1,24 @@
+{% extends 'quantri/base.html' %}
+{# FILE: quantri/templates/quantri/indicators.html #}
+{# [SUA-CHI-SO] Trang GẮN/GỠ CHỈ SỐ /manage/indicators/ (view: quantri/views.py indicators) #}
+{% block title %}Chỉ số hiển thị{% endblock %}
+{% block content %}
+<h1>Gắn / gỡ chỉ số trên WebGIS</h1>
+<p class="sub">Gỡ một chỉ số thì nó biến mất khỏi bộ lọc, bản đồ, biểu đồ, dự báo và trợ lý AI của người xem (máy chủ cũng từ chối
+  truy vấn chỉ số đó). Dữ liệu trong CSDL vẫn giữ nguyên, vẫn được cập nhật và dự báo; gắn lại là hiện ngay.</p>
+<div class="card"><div class="table-shell"><table>
+  <tr><th>Mã</th><th>Tên hiển thị</th><th>Đơn vị</th><th>Nguồn</th><th>Trạng thái</th><th></th></tr>
+  {% for i in items %}
+  <tr><td><code>{{ i.id }}</code></td><td>{{ i.name }}</td><td>{{ i.unit|default:"–" }}</td>
+    <td class="muted">{% if i.landsat %}Landsat 8/9{% elif i.id == 'T2M' or i.id == 'PRECIP' %}ERA5-Land{% elif i.id == 'AOD' %}MODIS MAIAC{% else %}Sentinel-5P{% endif %}</td>
+    <td>{% if i.enabled %}<span class="pill ok">đang hiển thị</span>{% else %}<span class="pill neutral">đã gỡ</span>{% endif %}</td>
+    <td><form method="post">{% csrf_token %}<input type="hidden" name="indicator" value="{{ i.id }}">
+      {% if i.enabled %}<input type="hidden" name="enabled" value="0"><button class="btn small danger">Gỡ</button>
+      {% else %}<input type="hidden" name="enabled" value="1"><button class="btn small primary">Gắn lại</button>{% endif %}
+    </form></td></tr>
+  {% endfor %}
+</table></div>
+<p class="help">Thêm chỉ số hoàn toàn mới: khai báo trong <code>dashboard/api.py</code> (INDICATORS) và <code>ingest/config.py</code>,
+  thêm cột vào bảng <code>observation</code>, xuất thêm băng tương ứng từ GEE. Danh sách chỉ số của web, API và bộ lọc đều đọc từ một chỗ này.</p>
+</div>
+{% endblock %}
